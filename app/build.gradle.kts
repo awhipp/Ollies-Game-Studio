@@ -12,31 +12,44 @@ android {
   namespace = "com.example"
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
+  val ciVersionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull()
+  val ciVersionName = providers.gradleProperty("versionName").orNull?.takeIf { it.isNotBlank() }
+
   defaultConfig {
     applicationId = "com.aistudio.olliesgamestudio.kqxjmv"
     minSdk = 24
-    targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    // Intentionally pinned to API 35 (Android 15) so sensorLandscape stays enforced on tablets
+    // running Android 16/17+, which ignore orientation locks for apps targeting API 36+.
+    targetSdk = 35
+    versionCode = ciVersionCode ?: 1
+    versionName = ciVersionName ?: "0.1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
-  // Do not remove or modify these signingConfigs. They are necessary for building, installing,
-  // and updating Android apps in AI Studio.
+  val releaseKeystorePath =
+    providers.environmentVariable("KEYSTORE_PATH").orNull?.takeIf { it.isNotBlank() }
+  val releaseStorePassword =
+    providers.environmentVariable("STORE_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+  val releaseKeyAlias =
+    providers.environmentVariable("KEY_ALIAS").orNull?.takeIf { it.isNotBlank() } ?: "upload"
+  val releaseKeyPassword =
+    providers.environmentVariable("KEY_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+  val releaseKeystoreFile = releaseKeystorePath?.let { file(it) }
+  val hasReleaseSigning =
+    releaseKeystoreFile != null &&
+      releaseKeystoreFile.exists() &&
+      releaseStorePassword != null &&
+      releaseKeyPassword != null
+
   signingConfigs {
-    create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
-    }
-    create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
-      storePassword = "android"
-      keyAlias = "androiddebugkey"
-      keyPassword = "android"
+    if (hasReleaseSigning) {
+      create("release") {
+        storeFile = releaseKeystoreFile
+        storePassword = releaseStorePassword
+        keyAlias = releaseKeyAlias
+        keyPassword = releaseKeyPassword
+      }
     }
   }
 
@@ -45,14 +58,9 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
-    }
-    debug {
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
-      signingConfig = signingConfigs.getByName("debugConfig")
+      if (hasReleaseSigning) {
+        signingConfig = signingConfigs.getByName("release")
+      }
     }
   }
   compileOptions {

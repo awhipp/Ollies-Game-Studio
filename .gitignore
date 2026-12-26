@@ -17,3 +17,12 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+
+# Keystores & local secrets
+*.jks
+*.keystore
+google-services.json
+
+# Build outputs
+*.apk
+*.aab
