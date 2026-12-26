@@ -11,7 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
@@ -30,7 +30,7 @@ fun OlliesStudioApp(
     viewModel: StudioViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val resources = LocalResources.current
 
     // Sync audio engine settings with parent toggles
     LaunchedEffect(uiState.soundEffectsEnabled) {
@@ -86,7 +86,7 @@ fun OlliesStudioApp(
                         audioEngine.playEffect(SoundEffect.SPARKLE)
                     }
                     if (target != null) {
-                        audioEngine.speakPrompt(context.getString(target.titleRes))
+                        audioEngine.speakPrompt(resources.getString(target.titleRes))
                     }
                 },
                 onToggleSoundEffects = {
@@ -102,7 +102,7 @@ fun OlliesStudioApp(
                     val nextGentle = !uiState.gentleSpeechPace
                     audioEngine.gentleSpeechPace = nextGentle
                     audioEngine.speakPrompt(
-                        context.getString(
+                        resources.getString(
                             if (nextGentle) R.string.action_speech_gentle
                             else R.string.action_speech_normal,
                         ),
@@ -120,12 +120,12 @@ fun OlliesStudioApp(
                 },
                 onLockGamelet = {
                     audioEngine.playEffect(SoundEffect.LOCK)
-                    audioEngine.speakPrompt(context.getString(R.string.lock_status_locked))
+                    audioEngine.speakPrompt(resources.getString(R.string.lock_status_locked))
                     viewModel.lockCurrentGamelet()
                 },
                 onUnlockGamelet = {
                     audioEngine.playEffect(SoundEffect.UNLOCK)
-                    audioEngine.speakPrompt(context.getString(R.string.lock_status_unlocked))
+                    audioEngine.speakPrompt(resources.getString(R.string.lock_status_unlocked))
                     viewModel.unlockCurrentGamelet()
                 },
             )
