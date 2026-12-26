@@ -1,0 +1,6 @@
+{
+  "name": "Ollie's Game Studio",
+  "description": "A horizontal tablet-friendly toddler game studio featuring modular Coloring, Animals, Colors, and Shapes gamelets with clear spoken audio and a 3-second hold-to-unlock Parent Lock.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,54 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Sunny Storybook Toybox Surfaces
+val CreamBackground = Color(0xFFFFFBF2)
+val WarmSandSurface = Color(0xFFFFF4DF)
+val WarmSandVariant = Color(0xFFF6E7CA)
+val PaperWhite = Color(0xFFFFFFFF)
+val SoftBorder = Color(0xFFE7D8BC)
+
+// Crisp Accessible Ink Colors
+val InkNavy = Color(0xFF1F2A44)
+val InkNavyMuted = Color(0xFF52607D)
+
+// Vibrant Toddler Toybox Palette & Tactile 3D Shadow Shades
+val ToyCoral = Color(0xFFFF5252)
+val ToyCoralDeep = Color(0xFFD63031)
+val ToyCoralSoft = Color(0xFFFFE4E4)
+
+val ToyOrange = Color(0xFFFF9500)
+val ToyOrangeDeep = Color(0xFFD97300)
+val ToyOrangeSoft = Color(0xFFFFEDD5)
+
+val ToySun = Color(0xFFFFD23F)
+val ToySunDeep = Color(0xFFD9A404)
+val ToySunSoft = Color(0xFFFFF6CC)
+
+val ToyMeadow = Color(0xFF34C759)
+val ToyMeadowDeep = Color(0xFF21963E)
+val ToyMeadowSoft = Color(0xFFDDF7E4)
+
+val ToyTeal = Color(0xFF00BFA5)
+val ToyTealDeep = Color(0xFF008E76)
+val ToyTealSoft = Color(0xFFD8F8F3)
+
+val ToySky = Color(0xFF29B6F6)
+val ToySkyDeep = Color(0xFF0288D1)
+val ToySkySoft = Color(0xFFDDF3FF)
+
+val ToyBerry = Color(0xFFAF52DE)
+val ToyBerryDeep = Color(0xFF832CB0)
+val ToyBerrySoft = Color(0xFFF3E2FC)
+
+val ToyPink = Color(0xFFFF6B9D)
+val ToyPinkDeep = Color(0xFFD84375)
+val ToyPinkSoft = Color(0xFFFFE2EC)
+
+val ToyBrown = Color(0xFF8D5B4C)
+val ToyBrownDeep = Color(0xFF663D31)
+val ToyBrownSoft = Color(0xFFF1E4DF)
+
+val ToyCharcoal = Color(0xFF2E3440)
+val ToyCharcoalDeep = Color(0xFF1A1E26)
