@@ -43,6 +43,10 @@
     <string name="gamelet_popup_subtitle">Crank &amp; pop surprise friends</string>
     <string name="gamelet_garden_title">Garden Grow</string>
     <string name="gamelet_garden_subtitle">Plant seeds, rain &amp; bloom</string>
+    <string name="gamelet_stickers_title">Sticker Scene</string>
+    <string name="gamelet_stickers_subtitle">Stamp &amp; move silly stickers</string>
+    <string name="gamelet_minitown_title">Beep-Beep Track</string>
+    <string name="gamelet_minitown_subtitle">Drive vehicles &amp; tap the town</string>
 
     <!-- Coloring Studio strings -->
     <string name="coloring_undo">Undo</string>
@@ -171,4 +175,37 @@
     <string name="garden_plot_seeded_description">Planted seed in mound %1$d. Tap to add rain!</string>
     <string name="garden_plot_sprouted_description">Little sprout in mound %1$d. Tap to add sunshine!</string>
     <string name="garden_plot_bloomed_description">Bloomed %1$s in mound %2$d. Tap to hear it!</string>
+
+    <!-- Silly Sticker Scene strings -->
+    <string name="stickers_backdrop_farm">Farm</string>
+    <string name="stickers_backdrop_ocean">Ocean</string>
+    <string name="stickers_backdrop_space">Space</string>
+    <string name="stickers_backdrop_sunny_park">Sunny Park</string>
+    <string name="stickers_item_sun">Sun</string>
+    <string name="stickers_item_cloud">Cloud</string>
+    <string name="stickers_item_rocket">Rocket</string>
+    <string name="stickers_item_whale">Whale</string>
+    <string name="stickers_item_tree">Tree</string>
+    <string name="stickers_undo">Undo</string>
+    <string name="stickers_clear">Clear</string>
+    <string name="stickers_canvas_description">Sticker scene felt board. Tap to stamp a sticker or drag placed stickers to move them!</string>
+    <string name="stickers_tray_item_description">%1$s sticker</string>
+    <string name="stickers_placed_description">%1$s sticker placed. Tap to bounce or drag to move.</string>
+
+    <!-- Beep-Beep Track / Mini Town strings -->
+    <string name="minitown_vehicle_train">Train</string>
+    <string name="minitown_vehicle_bus">Bus</string>
+    <string name="minitown_vehicle_fire_truck">Fire Truck</string>
+    <string name="minitown_go">Go!</string>
+    <string name="minitown_honk">Honk!</string>
+    <string name="minitown_cruise">Cruise</string>
+    <string name="minitown_cruise_on_description">Auto-cruise is on. Tap to pause cruising.</string>
+    <string name="minitown_cruise_off_description">Auto-cruise is off. Tap to cruise around the loop.</string>
+    <string name="minitown_vehicle_description">%1$s on the track. Tap to drive forward and honk!</string>
+    <string name="minitown_scenery_cloud_description">Smiling cloud. Tap for rain sparkles!</string>
+    <string name="minitown_scenery_tree_description">Waving tree. Tap to shake the leaves!</string>
+    <string name="minitown_scenery_barn_cow_description">Barn cow. Tap to hear the cow!</string>
+    <string name="minitown_scenery_pond_duck_description">Pond duck. Tap to hear the duck!</string>
+    <string name="minitown_scenery_crossing_gate_up_description">Crossing gate is up. Tap to lower the gate!</string>
+    <string name="minitown_scenery_crossing_gate_down_description">Crossing gate is down. Tap to raise the gate!</string>
 </resources>

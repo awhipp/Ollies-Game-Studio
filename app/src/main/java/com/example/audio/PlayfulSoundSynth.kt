@@ -13,6 +13,7 @@ import java.util.Collections
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
+import kotlin.random.Random
 
 enum class SoundEffect {
     POP,
@@ -25,6 +26,10 @@ enum class SoundEffect {
     TOWER_CRASH,
     BOING,
     WATER_SPRINKLE,
+    TRAIN_CHOO,
+    BUS_HONK,
+    FIRE_TRUCK_BELL,
+    CROSSING_DING,
 }
 
 /**
@@ -62,6 +67,10 @@ class PlayfulSoundSynth {
         SoundEffect.SPARKLE,
         SoundEffect.BOING,
         SoundEffect.WATER_SPRINKLE,
+        SoundEffect.TRAIN_CHOO,
+        SoundEffect.BUS_HONK,
+        SoundEffect.FIRE_TRUCK_BELL,
+        SoundEffect.CROSSING_DING,
     )
     private val effectBuffers: Map<SoundEffect, ShortArray> = SoundEffect.entries.associateWith { effect ->
         synthesizeEffectPcm(effect)
@@ -157,6 +166,10 @@ class PlayfulSoundSynth {
         SoundEffect.WATER_SPRINKLE -> synthesizeWaterSprinkle(
             volume = 0.32,
         )
+        SoundEffect.TRAIN_CHOO,
+        SoundEffect.BUS_HONK,
+        SoundEffect.FIRE_TRUCK_BELL,
+        SoundEffect.CROSSING_DING -> synthesizeVehicleSfxPcm(effect, SAMPLE_RATE)
     }
 
     fun release() {
@@ -417,4 +430,154 @@ class PlayfulSoundSynth {
         private const val NOTE_DURATION_MS = 280
         private const val MAX_CONCURRENT_EFFECTS = 4
     }
+}
+
+/**
+ * Generates warm, gentle, toddler-safe offline PCM waveforms for the Beep-Beep
+ * Track / Mini Town vehicle and crossing sound effects. Exposed internally for
+ * deterministic JVM waveform verification.
+ */
+internal fun synthesizeVehicleSfxPcm(
+    effect: SoundEffect,
+    sampleRate: Int = 22050,
+): ShortArray = when (effect) {
+    SoundEffect.TRAIN_CHOO -> synthTrainChoo(sampleRate)
+    SoundEffect.BUS_HONK -> synthBusHonk(sampleRate)
+    SoundEffect.FIRE_TRUCK_BELL -> synthFireTruckBell(sampleRate)
+    SoundEffect.CROSSING_DING -> synthCrossingDing(sampleRate)
+    else -> ShortArray(0)
+}
+
+private fun Double.toSafeShort(): Short =
+    (this.coerceIn(-0.98, 0.98) * Short.MAX_VALUE).toInt().toShort()
+
+private fun concatPcmWithGap(parts: List<ShortArray>, gapMs: Int, sampleRate: Int): ShortArray {
+    val gapSamples = (sampleRate * gapMs) / 1000
+    val total = parts.sumOf { it.size } + gapSamples * (parts.size - 1).coerceAtLeast(0)
+    val out = ShortArray(total)
+    var offset = 0
+    parts.forEachIndexed { index, part ->
+        part.copyInto(out, offset)
+        offset += part.size
+        if (index < parts.lastIndex) {
+            offset += gapSamples
+        }
+    }
+    return out
+}
+
+private fun synthTrainChoo(sampleRate: Int): ShortArray {
+    // Warm wooden toy steam whistle chord (D5 + F#5 + A5) + soft breathy chugs
+    val whistleSamples = (sampleRate * 290) / 1000
+    val whistle = ShortArray(whistleSamples)
+    val rng = Random(303)
+    var lastNoise = 0.0
+    for (i in 0 until whistleSamples) {
+        val p = i.toDouble() / whistleSamples
+        val t = i.toDouble() / sampleRate
+        val attack = (p / 0.10).coerceIn(0.0, 1.0)
+        val release = ((1.0 - p) / 0.25).coerceIn(0.0, 1.0)
+        val env = attack * release
+        val chord = (sin(2.0 * PI * 587.33 * t) +
+            0.72 * sin(2.0 * PI * 739.99 * t) +
+            0.52 * sin(2.0 * PI * 880.00 * t)) / 2.24
+        lastNoise = lastNoise * 0.88 + rng.nextDouble(-1.0, 1.0) * 0.12
+        whistle[i] = ((chord * 0.34 + lastNoise * 0.08) * env).toSafeShort()
+    }
+
+    fun chugPuff(durationMs: Int): ShortArray {
+        val count = (sampleRate * durationMs) / 1000
+        val out = ShortArray(count)
+        var filtered = 0.0
+        for (i in 0 until count) {
+            val p = i.toDouble() / count
+            val raw = rng.nextDouble(-1.0, 1.0)
+            filtered = filtered * 0.78 + raw * 0.22
+            val env = sin(PI * p)
+            out[i] = (filtered * env * 0.36).toSafeShort()
+        }
+        return out
+    }
+
+    return concatPcmWithGap(
+        parts = listOf(whistle, chugPuff(95), chugPuff(105)),
+        gapMs = 55,
+        sampleRate = sampleRate,
+    )
+}
+
+private fun synthBusHonk(sampleRate: Int): ShortArray {
+    // Friendly rounded double "beep-beep!" horn (F4 + A4 harmony)
+    fun singleBeep(durationMs: Int, baseHz: Double): ShortArray {
+        val count = (sampleRate * durationMs) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val p = i.toDouble() / count
+            val t = i.toDouble() / sampleRate
+            val attack = (p / 0.10).coerceIn(0.0, 1.0)
+            val release = ((1.0 - p) / 0.18).coerceIn(0.0, 1.0)
+            val env = attack * release
+            val fundamental = sin(2.0 * PI * baseHz * t) +
+                0.48 * sin(2.0 * PI * (baseHz * 1.25) * t) +
+                0.22 * sin(2.0 * PI * (baseHz * 2.0) * t)
+            out[i] = (fundamental / 1.7 * env * 0.34).toSafeShort()
+        }
+        return out
+    }
+
+    return concatPcmWithGap(
+        parts = listOf(singleBeep(115, 349.23), singleBeep(135, 349.23)),
+        gapMs = 65,
+        sampleRate = sampleRate,
+    )
+}
+
+private fun synthFireTruckBell(sampleRate: Int): ShortArray {
+    // Bright, gentle brass "ding-ding!" bell
+    fun bellStrike(durationMs: Int, freq: Double): ShortArray {
+        val count = (sampleRate * durationMs) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / sampleRate
+            val attack = (i / (sampleRate * 0.004)).coerceAtMost(1.0)
+            val decay = exp(-t * 11.5)
+            val fadeOut = ((count - i) / (sampleRate * 0.02)).coerceIn(0.0, 1.0)
+            val tone = sin(2.0 * PI * freq * t) +
+                0.42 * sin(2.0 * PI * freq * 2.0 * t) * exp(-t * 18.0) +
+                0.24 * sin(2.0 * PI * freq * 3.01 * t) * exp(-t * 28.0)
+            out[i] = (tone / 1.66 * attack * decay * fadeOut * 0.38).toSafeShort()
+        }
+        return out
+    }
+
+    return concatPcmWithGap(
+        parts = listOf(bellStrike(160, 1318.51), bellStrike(210, 1318.51)),
+        gapMs = 75,
+        sampleRate = sampleRate,
+    )
+}
+
+private fun synthCrossingDing(sampleRate: Int): ShortArray {
+    // Crisp lower railroad crossing chime (B5 ding-ding)
+    fun chime(durationMs: Int, freq: Double): ShortArray {
+        val count = (sampleRate * durationMs) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / sampleRate
+            val attack = (i / (sampleRate * 0.004)).coerceAtMost(1.0)
+            val decay = exp(-t * 9.5)
+            val fadeOut = ((count - i) / (sampleRate * 0.025)).coerceIn(0.0, 1.0)
+            val tone = sin(2.0 * PI * freq * t) +
+                0.36 * sin(2.0 * PI * freq * 2.0 * t) * exp(-t * 16.0) +
+                0.15 * sin(2.0 * PI * freq * 2.75 * t) * exp(-t * 26.0)
+            out[i] = (tone / 1.51 * attack * decay * fadeOut * 0.36).toSafeShort()
+        }
+        return out
+    }
+
+    return concatPcmWithGap(
+        parts = listOf(chime(140, 987.77), chime(185, 987.77)),
+        gapMs = 95,
+        sampleRate = sampleRate,
+    )
 }
