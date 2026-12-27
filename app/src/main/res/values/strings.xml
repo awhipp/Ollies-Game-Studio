@@ -301,4 +301,20 @@
     <string name="busyboard_zipper_closed_description">Zipper is closed. Slide or tap to unzip!</string>
     <string name="busyboard_latch_open_description">Wooden latch is open. Slide or tap to close!</string>
     <string name="busyboard_latch_closed_description">Wooden latch is closed. Slide or tap to open!</string>
+
+    <!-- Studio Hub categories, filters, Favorites & Recently Played -->
+    <string name="hub_filter_all">All</string>
+    <string name="hub_filter_favorites">Favorites</string>
+    <string name="hub_filter_recent">Recent</string>
+    <string name="hub_category_art">Art</string>
+    <string name="hub_category_learn">Learn</string>
+    <string name="hub_category_music_sensory">Music &amp; Sensory</string>
+    <string name="hub_category_play_surprise">Play &amp; Surprise</string>
+    <string name="hub_section_recent">Recently Played</string>
+    <string name="hub_empty_favorites_title">No favorites yet!</string>
+    <string name="hub_empty_favorites_hint">Tap the star on any game to save it here.</string>
+    <string name="hub_empty_recent_title">Nothing played yet!</string>
+    <string name="hub_empty_recent_hint">Pick any game to start playing.</string>
+    <string name="hub_favorite_add_description">Add %1$s to favorites</string>
+    <string name="hub_favorite_remove_description">Remove %1$s from favorites</string>
 </resources>

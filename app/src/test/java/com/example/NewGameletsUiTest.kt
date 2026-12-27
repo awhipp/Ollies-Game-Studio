@@ -6,6 +6,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.audio.SoundEffect
@@ -31,7 +32,7 @@ class NewGameletsUiTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun hub_displaysAllThreeNewGameletsWithoutScroll_andOpensSilentlyUnlocked() {
+    fun hub_displaysAllThreeNewGamelets_andOpensSilentlyUnlocked() {
         val backend = NoOpTtsBackend()
         val effects = mutableListOf<SoundEffect>()
         val audioEngine = createTestAudioEngine(backend = backend, effects = effects)
@@ -48,11 +49,13 @@ class NewGameletsUiTest {
         }
 
         listOf("countingjar", "blocks", "bubbles").forEach { id ->
+            composeTestRule.onNodeWithTag("gamelet_hub_grid").performScrollToKey(id)
             composeTestRule.onNodeWithTag("gamelet_card_$id").assertIsDisplayed()
         }
 
         // Pause autoAdvance before entering Bubble Pop's continuous frame loop
         composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.onNodeWithTag("gamelet_hub_grid").performScrollToKey("bubbles")
         composeTestRule.onNodeWithTag("gamelet_card_bubbles").performClick()
         composeTestRule.mainClock.advanceTimeBy(500L)
         assertEquals("bubbles", viewModel.uiState.value.activeGameletId)

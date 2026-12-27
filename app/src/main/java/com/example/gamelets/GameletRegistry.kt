@@ -121,6 +121,7 @@ object GameletRegistry {
     val allGamelets: List<GameletDefinition> = listOf(
         GameletDefinition(
             id = "coloring",
+            category = GameletCategory.ART,
             titleRes = R.string.gamelet_coloring_title,
             subtitleRes = R.string.gamelet_coloring_subtitle,
             primaryColor = ToyCoral,
@@ -131,6 +132,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "animals",
+            category = GameletCategory.LEARN,
             titleRes = R.string.gamelet_animals_title,
             subtitleRes = R.string.gamelet_animals_subtitle,
             primaryColor = ToyMeadow,
@@ -141,6 +143,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "colors",
+            category = GameletCategory.LEARN,
             titleRes = R.string.gamelet_colors_title,
             subtitleRes = R.string.gamelet_colors_subtitle,
             primaryColor = ToySky,
@@ -157,6 +160,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "shapes",
+            category = GameletCategory.LEARN,
             titleRes = R.string.gamelet_shapes_title,
             subtitleRes = R.string.gamelet_shapes_subtitle,
             primaryColor = ToyBerry,
@@ -173,6 +177,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "xylophone",
+            category = GameletCategory.MUSIC_SENSORY,
             titleRes = R.string.gamelet_xylophone_title,
             subtitleRes = R.string.gamelet_xylophone_subtitle,
             primaryColor = ToyTeal,
@@ -183,6 +188,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "peekaboo",
+            category = GameletCategory.PLAY_SURPRISE,
             titleRes = R.string.gamelet_peekaboo_title,
             subtitleRes = R.string.gamelet_peekaboo_subtitle,
             primaryColor = ToyOrange,
@@ -193,6 +199,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "bubbles",
+            category = GameletCategory.MUSIC_SENSORY,
             titleRes = R.string.gamelet_bubbles_title,
             subtitleRes = R.string.gamelet_bubbles_subtitle,
             primaryColor = ToyPink,
@@ -203,6 +210,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "blocks",
+            category = GameletCategory.PLAY_SURPRISE,
             titleRes = R.string.gamelet_blocks_title,
             subtitleRes = R.string.gamelet_blocks_subtitle,
             primaryColor = ToyBrown,
@@ -213,6 +221,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "countingjar",
+            category = GameletCategory.LEARN,
             titleRes = R.string.gamelet_countingjar_title,
             subtitleRes = R.string.gamelet_countingjar_subtitle,
             primaryColor = ToySun,
@@ -224,6 +233,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "popup",
+            category = GameletCategory.PLAY_SURPRISE,
             titleRes = R.string.gamelet_popup_title,
             subtitleRes = R.string.gamelet_popup_subtitle,
             primaryColor = ToyIndigo,
@@ -234,6 +244,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "garden",
+            category = GameletCategory.LEARN,
             titleRes = R.string.gamelet_garden_title,
             subtitleRes = R.string.gamelet_garden_subtitle,
             primaryColor = ToyLime,
@@ -245,6 +256,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "stickers",
+            category = GameletCategory.ART,
             titleRes = R.string.gamelet_stickers_title,
             subtitleRes = R.string.gamelet_stickers_subtitle,
             primaryColor = ToyRaspberry,
@@ -255,6 +267,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "minitown",
+            category = GameletCategory.PLAY_SURPRISE,
             titleRes = R.string.gamelet_minitown_title,
             subtitleRes = R.string.gamelet_minitown_subtitle,
             primaryColor = ToyCobalt,
@@ -265,6 +278,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "paintbycolor",
+            category = GameletCategory.ART,
             titleRes = R.string.gamelet_paintbycolor_title,
             subtitleRes = R.string.gamelet_paintbycolor_subtitle,
             primaryColor = ToyViolet,
@@ -275,6 +289,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "wash",
+            category = GameletCategory.ART,
             titleRes = R.string.gamelet_wash_title,
             subtitleRes = R.string.gamelet_wash_subtitle,
             primaryColor = ToyAqua,
@@ -285,6 +300,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "sillyface",
+            category = GameletCategory.ART,
             titleRes = R.string.gamelet_sillyface_title,
             subtitleRes = R.string.gamelet_sillyface_subtitle,
             primaryColor = ToyTangerine,
@@ -295,6 +311,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "feedfriend",
+            category = GameletCategory.PLAY_SURPRISE,
             titleRes = R.string.gamelet_feedfriend_title,
             subtitleRes = R.string.gamelet_feedfriend_subtitle,
             primaryColor = ToyEmerald,
@@ -305,6 +322,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "drums",
+            category = GameletCategory.MUSIC_SENSORY,
             titleRes = R.string.gamelet_drums_title,
             subtitleRes = R.string.gamelet_drums_subtitle,
             primaryColor = ToyCrimson,
@@ -315,6 +333,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "busyboard",
+            category = GameletCategory.MUSIC_SENSORY,
             titleRes = R.string.gamelet_busyboard_title,
             subtitleRes = R.string.gamelet_busyboard_subtitle,
             primaryColor = ToyHoney,

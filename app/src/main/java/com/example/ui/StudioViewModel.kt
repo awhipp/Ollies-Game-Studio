@@ -3,6 +3,12 @@ package com.example.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.audio.VoiceMode
+import com.example.gamelets.GameletRegistry
+import com.example.ui.hub.HubFilter
+import com.example.ui.hub.recordRecentGameletId
+import com.example.ui.hub.sanitizeFavoriteIds
+import com.example.ui.hub.sanitizeRecentIds
+import com.example.ui.hub.toggleFavoriteId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,26 +19,51 @@ data class StudioUiState(
     val isLocked: Boolean = false,
     val soundEffectsEnabled: Boolean = true,
     val voiceMode: VoiceMode = VoiceMode.GENTLE,
+    val selectedHubFilter: HubFilter = HubFilter.All,
+    val favoriteGameletIds: Set<String> = emptySet(),
+    val recentGameletIds: List<String> = emptyList(),
 )
 
 class StudioViewModel(
     private val preferencesStore: StudioPreferencesStore? = null,
+    private val validGameletIds: Set<String> = GameletRegistry.allGamelets.map { it.id }.toSet(),
 ) : ViewModel() {
+
+    private val prefsWriteLock = Any()
 
     private val _uiState = MutableStateFlow(
         StudioUiState(
             soundEffectsEnabled = preferencesStore?.loadSoundEffectsEnabled(true) ?: true,
             voiceMode = preferencesStore?.loadVoiceMode(VoiceMode.GENTLE) ?: VoiceMode.GENTLE,
+            favoriteGameletIds = sanitizeFavoriteIds(
+                rawIds = preferencesStore?.loadFavoriteGameletIds().orEmpty(),
+                validIds = validGameletIds,
+            ),
+            recentGameletIds = sanitizeRecentIds(
+                rawIds = preferencesStore?.loadRecentGameletIds().orEmpty(),
+                validIds = validGameletIds,
+            ),
         ),
     )
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
     fun openGamelet(gameletId: String) {
-        _uiState.update {
-            it.copy(
-                activeGameletId = gameletId,
-                isLocked = false,
-            )
+        synchronized(prefsWriteLock) {
+            var updatedRecents: List<String>? = null
+            _uiState.update { state ->
+                val recents = recordRecentGameletId(
+                    current = state.recentGameletIds,
+                    openedId = gameletId,
+                    validIds = validGameletIds,
+                )
+                updatedRecents = if (recents != state.recentGameletIds) recents else null
+                state.copy(
+                    activeGameletId = gameletId,
+                    isLocked = false,
+                    recentGameletIds = recents,
+                )
+            }
+            updatedRecents?.let { preferencesStore?.saveRecentGameletIds(it) }
         }
     }
 
@@ -50,6 +81,35 @@ class StudioViewModel(
 
     fun unlockCurrentGamelet() {
         _uiState.update { it.copy(isLocked = false) }
+    }
+
+    fun selectHubFilter(filter: HubFilter) {
+        _uiState.update { state ->
+            if (state.selectedHubFilter == filter) state else state.copy(selectedHubFilter = filter)
+        }
+    }
+
+    /**
+     * Toggles favorite membership for [gameletId], persists the updated set, and
+     * returns `true` when [gameletId] is now favorited.
+     */
+    fun toggleFavoriteGamelet(gameletId: String): Boolean {
+        synchronized(prefsWriteLock) {
+            var isNowFavorite = false
+            var updatedFavorites: Set<String>? = null
+            _uiState.update { state ->
+                val (next, starred) = toggleFavoriteId(
+                    current = state.favoriteGameletIds,
+                    gameletId = gameletId,
+                    validIds = validGameletIds,
+                )
+                isNowFavorite = starred
+                updatedFavorites = if (next != state.favoriteGameletIds) next else null
+                state.copy(favoriteGameletIds = next)
+            }
+            updatedFavorites?.let { preferencesStore?.saveFavoriteGameletIds(it) }
+            return isNowFavorite
+        }
     }
 
     fun toggleSoundEffects() {

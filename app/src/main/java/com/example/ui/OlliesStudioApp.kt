@@ -104,6 +104,19 @@ fun OlliesStudioApp(
         if (gamelet == null) {
             StudioHubScreen(
                 gamelets = GameletRegistry.allGamelets,
+                selectedFilter = uiState.selectedHubFilter,
+                favoriteIds = uiState.favoriteGameletIds,
+                recentIds = uiState.recentGameletIds,
+                onSelectFilter = { filter ->
+                    if (filter != uiState.selectedHubFilter) {
+                        viewModel.selectHubFilter(filter)
+                        audioEngine.playEffect(SoundEffect.POP)
+                    }
+                },
+                onToggleFavorite = { id ->
+                    val isNowFavorite = viewModel.toggleFavoriteGamelet(id)
+                    audioEngine.playEffect(if (isNowFavorite) SoundEffect.SPARKLE else SoundEffect.POP)
+                },
                 onOpenGamelet = { id ->
                     viewModel.openGamelet(id)
                     audioEngine.playEffect(SoundEffect.SPARKLE)
