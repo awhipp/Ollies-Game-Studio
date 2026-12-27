@@ -321,4 +321,70 @@
     <string name="hub_menu_hide">Hide menu</string>
     <string name="stage_header_show">Show controls</string>
     <string name="stage_header_hide">Hide controls</string>
+
+    <!-- Firefly Lantern strings -->
+    <string name="gamelet_fireflies_title">Firefly Lantern</string>
+    <string name="gamelet_fireflies_subtitle">Catch glowing fireflies &amp; count endlessly</string>
+    <string name="fireflies_playfield_description">Dusk meadow. Tap glowing fireflies to catch them in the lantern!</string>
+    <string name="fireflies_lantern_description">Glass lantern. Tap to gently release the fireflies!</string>
+    <string name="fireflies_scenery_moon_description">Smiling moon. Tap for a soft chime!</string>
+    <string name="fireflies_scenery_owl_description">Sleepy owl. Tap for a soft chime!</string>
+    <string name="fireflies_scenery_reeds_description">Meadow reeds. Tap for a soft chime!</string>
+    <plurals name="fireflies_count_description">
+        <item quantity="one">Caught 1 firefly</item>
+        <item quantity="other">Caught %1$d fireflies</item>
+    </plurals>
+
+    <!-- Lilypad Hop strings -->
+    <string name="gamelet_lilypadhop_title">Lilypad Hop</string>
+    <string name="gamelet_lilypadhop_subtitle">Hop across glowing pond lilypads</string>
+    <string name="lilypadhop_pad_description">Lilypad %1$d. Tap for ripples and a musical note!</string>
+    <string name="lilypadhop_pad_next_description">Glowing next lilypad %1$d. Tap to hop the frog here!</string>
+    <string name="lilypadhop_frog_description">Friendly frog. Tap to hop to the next lilypad!</string>
+    <string name="lilypadhop_scenery_duck_description">Pond duck. Tap to bounce and play a chime!</string>
+    <string name="lilypadhop_scenery_dragonfly_description">Dragonfly. Tap for a high chime!</string>
+    <string name="lilypadhop_scenery_cattails_description">Cattails. Tap for a soft chime!</string>
+    <string name="lilypadhop_scenery_cloud_description">Smiling cloud. Tap for water sparkles!</string>
+
+    <!-- Shape Sorter Train strings -->
+    <string name="gamelet_shapetrain_title">Shape Train</string>
+    <string name="gamelet_shapetrain_subtitle">Match chunky shapes into train cars</string>
+    <string name="shapetrain_engine_description">Train engine. Tap to toot the whistle!</string>
+    <string name="shapetrain_slot_open_description">%1$s car cutout. Drop or tap matching shape here!</string>
+    <string name="shapetrain_slot_filled_description">%1$s block loaded in train car.</string>
+    <string name="shapetrain_tray_description">%1$s shape block. Drag or tap to match!</string>
+    <plurals name="shapetrain_count_description">
+        <item quantity="one">Loaded 1 train</item>
+        <item quantity="other">Loaded %1$d trains</item>
+    </plurals>
+
+    <!-- Rainbow Pegboard strings -->
+    <string name="gamelet_pegboard_title">Rainbow Pegboard</string>
+    <string name="gamelet_pegboard_subtitle">Pop bright pegs &amp; build fun patterns</string>
+    <string name="pegboard_pattern_blank">Blank</string>
+    <string name="pegboard_pattern_heart">Heart</string>
+    <string name="pegboard_pattern_sun">Sun</string>
+    <string name="pegboard_pattern_boat">Boat</string>
+    <string name="pegboard_pattern_flower">Flower</string>
+    <string name="pegboard_undo">Undo</string>
+    <string name="pegboard_clear">Clear</string>
+    <string name="pegboard_color_description">%1$s peg</string>
+    <string name="pegboard_cell_empty_description">Row %1$d column %2$d empty hole. Tap to place a peg!</string>
+    <string name="pegboard_cell_filled_description">Row %1$d column %2$d %3$s peg. Tap to change or remove!</string>
+
+    <!-- Wooden Marble Run strings -->
+    <string name="gamelet_marblerun_title">Marble Run</string>
+    <string name="gamelet_marblerun_subtitle">Flip tracks &amp; roll musical marbles</string>
+    <string name="marblerun_drop_button">Drop!</string>
+    <string name="marblerun_switch_left">Left</string>
+    <string name="marblerun_switch_right">Right</string>
+    <string name="marblerun_style_wooden">Wood</string>
+    <string name="marblerun_style_glass">Glass</string>
+    <string name="marblerun_style_star">Star</string>
+    <string name="marblerun_pour_again">Clear</string>
+    <string name="marblerun_playfield_description">Wooden marble run track. Drop marbles and tap them to hop!</string>
+    <plurals name="marblerun_count_description">
+        <item quantity="one">1 marble finished</item>
+        <item quantity="other">%1$d marbles finished</item>
+    </plurals>
 </resources>

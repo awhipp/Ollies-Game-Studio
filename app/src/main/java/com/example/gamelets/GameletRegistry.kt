@@ -25,6 +25,8 @@ import com.example.gamelets.drums.DrumBandBadgeIllustration
 import com.example.gamelets.drums.DrumBandGameletScreen
 import com.example.gamelets.feedfriend.FeedFriendBadgeIllustration
 import com.example.gamelets.feedfriend.FeedFriendGameletScreen
+import com.example.gamelets.fireflies.FireflyLanternBadgeIllustration
+import com.example.gamelets.fireflies.FireflyLanternGameletScreen
 import com.example.gamelets.garden.GardenBadgeIllustration
 import com.example.gamelets.garden.GardenGameletScreen
 import com.example.gamelets.learn.AnimalIllustration
@@ -33,14 +35,22 @@ import com.example.gamelets.learn.ColorsGameletScreen
 import com.example.gamelets.learn.PaintSplashIllustration
 import com.example.gamelets.learn.ShapeIllustration
 import com.example.gamelets.learn.ShapesGameletScreen
+import com.example.gamelets.lilypadhop.LilypadHopBadgeIllustration
+import com.example.gamelets.lilypadhop.LilypadHopGameletScreen
+import com.example.gamelets.marblerun.MarbleRunBadgeIllustration
+import com.example.gamelets.marblerun.WoodenMarbleRunGameletScreen
 import com.example.gamelets.minitown.MiniTownBadgeIllustration
 import com.example.gamelets.minitown.MiniTownGameletScreen
 import com.example.gamelets.paintbycolor.PaintByColorBadgeIllustration
 import com.example.gamelets.paintbycolor.PaintByColorGameletScreen
+import com.example.gamelets.pegboard.PegboardBadgeIllustration
+import com.example.gamelets.pegboard.RainbowPegboardGameletScreen
 import com.example.gamelets.peekaboo.PeekabooBadgeIllustration
 import com.example.gamelets.peekaboo.PeekabooGameletScreen
 import com.example.gamelets.popup.PopupToyBadgeIllustration
 import com.example.gamelets.popup.PopupToyGameletScreen
+import com.example.gamelets.shapetrain.ShapeSorterTrainGameletScreen
+import com.example.gamelets.shapetrain.ShapeTrainBadgeIllustration
 import com.example.gamelets.sillyface.SillyFaceBadgeIllustration
 import com.example.gamelets.sillyface.SillyFaceGameletScreen
 import com.example.gamelets.stickers.StickerBadgeIllustration
@@ -59,6 +69,9 @@ import com.example.ui.theme.ToyBerrySoft
 import com.example.ui.theme.ToyBrown
 import com.example.ui.theme.ToyBrownDeep
 import com.example.ui.theme.ToyBrownSoft
+import com.example.ui.theme.ToyCedar
+import com.example.ui.theme.ToyCedarDeep
+import com.example.ui.theme.ToyCedarSoft
 import com.example.ui.theme.ToyCobalt
 import com.example.ui.theme.ToyCobaltDeep
 import com.example.ui.theme.ToyCobaltSoft
@@ -77,9 +90,15 @@ import com.example.ui.theme.ToyHoneySoft
 import com.example.ui.theme.ToyIndigo
 import com.example.ui.theme.ToyIndigoDeep
 import com.example.ui.theme.ToyIndigoSoft
+import com.example.ui.theme.ToyLilypad
+import com.example.ui.theme.ToyLilypadDeep
+import com.example.ui.theme.ToyLilypadSoft
 import com.example.ui.theme.ToyLime
 import com.example.ui.theme.ToyLimeDeep
 import com.example.ui.theme.ToyLimeSoft
+import com.example.ui.theme.ToyMarigold
+import com.example.ui.theme.ToyMarigoldDeep
+import com.example.ui.theme.ToyMarigoldSoft
 import com.example.ui.theme.ToyMeadow
 import com.example.ui.theme.ToyMeadowDeep
 import com.example.ui.theme.ToyMeadowSoft
@@ -89,6 +108,9 @@ import com.example.ui.theme.ToyOrangeSoft
 import com.example.ui.theme.ToyPink
 import com.example.ui.theme.ToyPinkDeep
 import com.example.ui.theme.ToyPinkSoft
+import com.example.ui.theme.ToyPlum
+import com.example.ui.theme.ToyPlumDeep
+import com.example.ui.theme.ToyPlumSoft
 import com.example.ui.theme.ToyRaspberry
 import com.example.ui.theme.ToyRaspberryDeep
 import com.example.ui.theme.ToyRaspberrySoft
@@ -104,6 +126,9 @@ import com.example.ui.theme.ToyTangerineSoft
 import com.example.ui.theme.ToyTeal
 import com.example.ui.theme.ToyTealDeep
 import com.example.ui.theme.ToyTealSoft
+import com.example.ui.theme.ToyTwilight
+import com.example.ui.theme.ToyTwilightDeep
+import com.example.ui.theme.ToyTwilightSoft
 import com.example.ui.theme.ToyViolet
 import com.example.ui.theme.ToyVioletDeep
 import com.example.ui.theme.ToyVioletSoft
@@ -342,6 +367,62 @@ object GameletRegistry {
             contentColor = InkNavy,
             badgeContent = { mod -> BusyBoardBadgeIllustration(mod) },
             content = { audio -> BusyBoardGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "fireflies",
+            category = GameletCategory.MUSIC_SENSORY,
+            titleRes = R.string.gamelet_fireflies_title,
+            subtitleRes = R.string.gamelet_fireflies_subtitle,
+            primaryColor = ToyTwilight,
+            shadowColor = ToyTwilightDeep,
+            softBgColor = ToyTwilightSoft,
+            badgeContent = { mod -> FireflyLanternBadgeIllustration(mod) },
+            content = { audio -> FireflyLanternGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "lilypadhop",
+            category = GameletCategory.MUSIC_SENSORY,
+            titleRes = R.string.gamelet_lilypadhop_title,
+            subtitleRes = R.string.gamelet_lilypadhop_subtitle,
+            primaryColor = ToyLilypad,
+            shadowColor = ToyLilypadDeep,
+            softBgColor = ToyLilypadSoft,
+            badgeContent = { mod -> LilypadHopBadgeIllustration(mod) },
+            content = { audio -> LilypadHopGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "shapetrain",
+            category = GameletCategory.LEARN,
+            titleRes = R.string.gamelet_shapetrain_title,
+            subtitleRes = R.string.gamelet_shapetrain_subtitle,
+            primaryColor = ToyMarigold,
+            shadowColor = ToyMarigoldDeep,
+            softBgColor = ToyMarigoldSoft,
+            contentColor = InkNavy,
+            badgeContent = { mod -> ShapeTrainBadgeIllustration(mod) },
+            content = { audio -> ShapeSorterTrainGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "pegboard",
+            category = GameletCategory.ART,
+            titleRes = R.string.gamelet_pegboard_title,
+            subtitleRes = R.string.gamelet_pegboard_subtitle,
+            primaryColor = ToyPlum,
+            shadowColor = ToyPlumDeep,
+            softBgColor = ToyPlumSoft,
+            badgeContent = { mod -> PegboardBadgeIllustration(mod) },
+            content = { audio -> RainbowPegboardGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "marblerun",
+            category = GameletCategory.PLAY_SURPRISE,
+            titleRes = R.string.gamelet_marblerun_title,
+            subtitleRes = R.string.gamelet_marblerun_subtitle,
+            primaryColor = ToyCedar,
+            shadowColor = ToyCedarDeep,
+            softBgColor = ToyCedarSoft,
+            badgeContent = { mod -> MarbleRunBadgeIllustration(mod) },
+            content = { audio -> WoodenMarbleRunGameletScreen(audio = audio) },
         ),
     )
 

@@ -21,16 +21,16 @@ class StudioHubCatalogTest {
     private val validIds = allGamelets.map { it.id }.toSet()
 
     @Test
-    fun registry_assignsAllNineteenGameletsIntoBalancedCategories() {
-        assertEquals(19, allGamelets.size)
+    fun registry_assignsAllGameletsIntoBalancedCategories() {
+        assertEquals(24, allGamelets.size)
         val sections = groupGameletsByCategory(allGamelets)
         assertEquals(GameletCategory.entries, sections.map { it.category })
         assertEquals(
             mapOf(
-                GameletCategory.ART to listOf("coloring", "stickers", "paintbycolor", "wash", "sillyface"),
-                GameletCategory.LEARN to listOf("animals", "colors", "shapes", "countingjar", "garden"),
-                GameletCategory.MUSIC_SENSORY to listOf("xylophone", "bubbles", "drums", "busyboard"),
-                GameletCategory.PLAY_SURPRISE to listOf("peekaboo", "blocks", "popup", "minitown", "feedfriend"),
+                GameletCategory.ART to listOf("coloring", "stickers", "paintbycolor", "wash", "sillyface", "pegboard"),
+                GameletCategory.LEARN to listOf("animals", "colors", "shapes", "countingjar", "garden", "shapetrain"),
+                GameletCategory.MUSIC_SENSORY to listOf("xylophone", "bubbles", "drums", "busyboard", "fireflies", "lilypadhop"),
+                GameletCategory.PLAY_SURPRISE to listOf("peekaboo", "blocks", "popup", "minitown", "feedfriend", "marblerun"),
             ),
             sections.associate { section -> section.category to section.gamelets.map { it.id } },
         )
@@ -70,7 +70,7 @@ class StudioHubCatalogTest {
 
     @Test
     fun filterHubGamelets_preservesRecentOrderAndFiltersCategoriesAndFavorites() {
-        assertEquals(19, filterHubGamelets(allGamelets, HubFilter.All, emptySet(), emptyList()).size)
+        assertEquals(24, filterHubGamelets(allGamelets, HubFilter.All, emptySet(), emptyList()).size)
         assertEquals(
             listOf("busyboard", "coloring"),
             filterHubGamelets(
@@ -90,7 +90,7 @@ class StudioHubCatalogTest {
             ).map { it.id },
         )
         assertEquals(
-            4,
+            6,
             filterHubGamelets(
                 allGamelets = allGamelets,
                 filter = HubFilter.Category(GameletCategory.MUSIC_SENSORY),

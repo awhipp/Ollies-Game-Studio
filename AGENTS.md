@@ -15,7 +15,8 @@ Keep these non-negotiable guardrails intact for every change:
 
 ### Audio Restraint & TTS Policy
 
-- **Reserve TTS for educational vocabulary & counting**: Use speech for learning-pack labels (Animals, Colors, Shapes), animal names in Peek-a-Boo, spoken numbers during counting (Bubble Pop, Counting Jar), coloring crayon colors and picture templates, and parent-only Settings voice previews (`Gentle` vs `Normal`).
+- **Keep TTS to a minimum (default to zero speech)**: Only add TTS where spoken words clearly make learning sense (educational vocabulary or counting). For sensory, rhythm, physics, and tactile gamelets — and for repeated placement/fill actions — default to synthesized sound effects, musical notes, or animal sounds instead of speech.
+- **Reserve TTS for educational vocabulary & counting**: Use speech for learning-pack labels (Animals, Colors, Shapes), animal names in Peek-a-Boo, spoken numbers during counting-focused play (Bubble Pop, Counting Jar), color/template selection in art pickers (speak on palette pick, not on every stroke, fill, or peg tap), and parent-only Settings voice previews (`Gentle` vs `Normal`).
 - **No action or navigation chatter**: Do **not** announce gamelet titles on open, lock/unlock transitions, or action buttons/events (`Dump!`, `Crash!`, `Hide Again!`, `Clear`, `Eraser`, `So tall!`, `Big pop!`, `Blank`). Use distinct synthesized sound effects (`playEffect` / `playNote`) instead.
 - **Keep spoken labels bare and crisp**: Say `"Cow"` + moo, not `"Peek-a-boo! Cow!"`. Say `"Ten"`, not `"Ten! Yay!"`.
 - **No silent number wraparound**: Never fall back to `"One"` for counts outside `1..10`; use `formatCountForSpeech(resources, count)` from `NumberWordRes.kt` so endless counting speaks `"11"`, `"12"`, etc. cleanly.
@@ -47,7 +48,7 @@ Keep these non-negotiable guardrails intact for every change:
 | `app/src/main/java/com/example/audio/PlayfulSoundSynth.kt` | Offline PCM marimba, drum kit (`DrumInstrument`, ordinal-indexed `Array<AudioTrack?>`), and playful chime synthesizer with cached pentatonic note slots and LRU-capped static `AudioTrack` slots (`MAX_CACHED_EFFECT_TRACKS = 8`) for frequent SFX (`POP`, `BLOCK_DROP`, `UNDO`, `SPARKLE`, `BOING`, `WATER_SPRINKLE`, `TRAIN_CHOO`, `BUS_HONK`, `FIRE_TRUCK_BELL`, `CROSSING_DING`, `CHOMP`, `SWITCH_CLICK`, `DOORBELL_CHIME`, `GEAR_CLICK`, `ZIPPER_ZIP`, `LATCH_SNAP`). |
 | `app/src/main/java/com/example/audio/AnimalSoundSynth.kt` | Offline PCM animal sound synthesizer behind `AnimalSoundBackend` (swappable for CC0 `SoundPool` clips). |
 | `app/src/main/java/com/example/gamelets/GameletContract.kt` | Plugin interfaces: `GameletCategory`, `GameletDefinition`, `GameletAudioCallbacks`, `LearningCardItem`. |
-| `app/src/main/java/com/example/gamelets/GameletRegistry.kt` | Central registry (`allGamelets`, 19 gamelets across 4 balanced categories) automatically consumed by the hub and stage frame. |
+| `app/src/main/java/com/example/gamelets/GameletRegistry.kt` | Central registry (`allGamelets`, 24 gamelets across 4 balanced categories — 6 each) automatically consumed by the hub and stage frame. |
 | `app/src/main/java/com/example/gamelets/FrameTicker.kt` | Shared `LaunchFrameTicker` composable with uniform `0.05f` clamped `dtSec` for animated/physics gamelets. |
 | `app/src/main/java/com/example/gamelets/NumberWordRes.kt` | Shared `numberWordResIdOrNull` (1–10) and `formatCountForSpeech` (endless decimal speech for 11+). |
 | `app/src/main/java/com/example/gamelets/coloring/` | Coloring Studio screen (dp-scaled brushes, multi-touch-safe live stroke list, SFX-only Eraser/Clear/Blank) and vector drawing templates. |
@@ -67,6 +68,11 @@ Keep these non-negotiable guardrails intact for every change:
 | `app/src/main/java/com/example/gamelets/feedfriend/` | Feed the Hungry Friend dino feeding gamelet (tap or drag 7 snacks to clipped mouth target, bare food TTS + `CHOMP` + `SPARKLE` bounce, endless fed counter), pure-Kotlin state, and vector art. |
 | `app/src/main/java/com/example/gamelets/drums/` | Toybox Drum Band multi-touch percussion pad (6 offline PCM instruments, bounded squash-stretch + ripples, strictly zero TTS), pure-Kotlin pointer tracker, and vector art. |
 | `app/src/main/java/com/example/gamelets/busyboard/` | Toddler Busy Board Montessori screen (6 tactile gadgets: day/night light switch, doorbell, mathematically meshed gears, spring button, zipper, sliding latch; pure offline SFX and strictly zero TTS), pure-Kotlin state, and vector art. |
+| `app/src/main/java/com/example/gamelets/fireflies/` | Firefly Lantern dusk meadow sensory gamelet (slow-drifting fireflies, bare endless counting into a glowing lantern, tap-to-release swirls, calm SFX scenery), pure-Kotlin state, and hub badge. |
+| `app/src/main/java/com/example/gamelets/lilypadhop/` | Lilypad Hop calm pond sequencing gamelet (3 curving layouts, glowing next lilypad, ripples & pond scenery, strictly zero TTS), pure-Kotlin state, and hub badge. |
+| `app/src/main/java/com/example/gamelets/shapetrain/` | Shape Sorter Train matching gamelet (drag or tap-then-tap shape blocks into waiting train cars, bare shape name once per pick/match, SFX-only engine toot/bounce/departure), pure-Kotlin state, and hub badge. |
+| `app/src/main/java/com/example/gamelets/pegboard/` | Rainbow Pegboard `8×5` Montessori pegboard (optional guide pattern cards, Undo/Clear, palette-only bare color TTS, SFX-only pegs/patterns), pure-Kotlin state, and hub badge. |
+| `app/src/main/java/com/example/gamelets/marblerun/` | Wooden Marble Run tabletop physics gamelet (`1/120s` circle-vs-segment/circle physics, toggleable diverter switch, chime pegs, per-entity marble styles, finish bell, strictly zero TTS), pure-Kotlin physics, and hub badge. |
 | `app/src/main/res/values/strings.xml` | All user-facing and spoken labels. |
 | `app/src/test/` | JVM unit tests, Robolectric Compose UI tests (`robolectric.properties` pins `sdk=36`), and shared `TestDoubles.kt`. |
 | `gradle/libs.versions.toml` | Centralized dependency and plugin version catalog. |
