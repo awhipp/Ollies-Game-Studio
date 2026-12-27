@@ -32,6 +32,11 @@ enum class SoundEffect {
     FIRE_TRUCK_BELL,
     CROSSING_DING,
     CHOMP,
+    SWITCH_CLICK,
+    DOORBELL_CHIME,
+    GEAR_CLICK,
+    ZIPPER_ZIP,
+    LATCH_SNAP,
 }
 
 enum class DrumInstrument(val id: String) {
@@ -85,6 +90,11 @@ class PlayfulSoundSynth {
         SoundEffect.FIRE_TRUCK_BELL,
         SoundEffect.CROSSING_DING,
         SoundEffect.CHOMP,
+        SoundEffect.SWITCH_CLICK,
+        SoundEffect.DOORBELL_CHIME,
+        SoundEffect.GEAR_CLICK,
+        SoundEffect.ZIPPER_ZIP,
+        SoundEffect.LATCH_SNAP,
     )
     private val effectBuffers: Map<SoundEffect, ShortArray> = SoundEffect.entries.associateWith { effect ->
         synthesizeEffectPcm(effect)
@@ -203,6 +213,11 @@ class PlayfulSoundSynth {
         SoundEffect.FIRE_TRUCK_BELL,
         SoundEffect.CROSSING_DING -> synthesizeVehicleSfxPcm(effect, SAMPLE_RATE)
         SoundEffect.CHOMP -> synthesizeChompPcm(SAMPLE_RATE)
+        SoundEffect.SWITCH_CLICK,
+        SoundEffect.DOORBELL_CHIME,
+        SoundEffect.GEAR_CLICK,
+        SoundEffect.ZIPPER_ZIP,
+        SoundEffect.LATCH_SNAP -> synthesizeBusyBoardSfxPcm(effect, SAMPLE_RATE)
     }
 
     fun release() {
@@ -857,4 +872,132 @@ private fun synthTriangle(sampleRate: Int): ShortArray {
         out[i] = (bell / 1.7 * attack * decay * fadeOut * 0.46).toSafeShort()
     }
     return out
+}
+
+/**
+ * Generates crisp, gentle, toddler-safe offline PCM waveforms for the Toddler Busy
+ * Board tactile gadgets. Exposed internally for deterministic JVM verification.
+ */
+internal fun synthesizeBusyBoardSfxPcm(
+    effect: SoundEffect,
+    sampleRate: Int = 22050,
+): ShortArray = when (effect) {
+    SoundEffect.SWITCH_CLICK -> synthSwitchClick(sampleRate)
+    SoundEffect.DOORBELL_CHIME -> synthDoorbellChime(sampleRate)
+    SoundEffect.GEAR_CLICK -> synthGearClick(sampleRate)
+    SoundEffect.ZIPPER_ZIP -> synthZipperZip(sampleRate)
+    SoundEffect.LATCH_SNAP -> synthLatchSnap(sampleRate)
+    else -> ShortArray(0)
+}
+
+private fun synthSwitchClick(sampleRate: Int): ShortArray {
+    // Tactile double plastic rocker snap (tick-tock)
+    fun clickPop(durMs: Int, startHz: Double, endHz: Double, gain: Double): ShortArray {
+        val count = (sampleRate * durMs) / 1000
+        val out = ShortArray(count)
+        var phase = 0.0
+        for (i in 0 until count) {
+            val p = i.toDouble() / (count - 1).coerceAtLeast(1)
+            val freq = startHz + (endHz - startHz) * p
+            phase += 2.0 * PI * freq / sampleRate
+            val env = sin(PI * p) * exp(-p * 2.4)
+            out[i] = (sin(phase) * env * gain).toSafeShort()
+        }
+        return out
+    }
+    return concatPcmWithGap(
+        parts = listOf(clickPop(24, 1450.0, 620.0, 0.86), clickPop(28, 920.0, 410.0, 0.74)),
+        gapMs = 14,
+        sampleRate = sampleRate,
+    )
+}
+
+private fun synthDoorbellChime(sampleRate: Int): ShortArray {
+    // Friendly classic two-tone "ding-dong" doorbell (E5 -> C5)
+    fun chimeNote(durMs: Int, freq: Double): ShortArray {
+        val count = (sampleRate * durMs) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / sampleRate
+            val attack = (i / (sampleRate * 0.005)).coerceAtMost(1.0)
+            val decay = exp(-t * 6.5)
+            val fadeOut = ((count - 1 - i) / (sampleRate * 0.035)).coerceIn(0.0, 1.0)
+            val tone = sin(2.0 * PI * freq * t) + 0.30 * sin(2.0 * PI * freq * 2.0 * t) * exp(-t * 14.0)
+            out[i] = (tone / 1.3 * attack * decay * fadeOut * 0.48).toSafeShort()
+        }
+        return out
+    }
+    return concatPcmWithGap(
+        parts = listOf(chimeNote(190, 659.25), chimeNote(260, 523.25)),
+        gapMs = 35,
+        sampleRate = sampleRate,
+    )
+}
+
+private fun synthGearClick(sampleRate: Int): ShortArray {
+    // Crisp wooden ratchet tick matched to neighboring toybox SFX loudness
+    val count = (sampleRate * 42) / 1000
+    val out = ShortArray(count)
+    for (i in 0 until count) {
+        val p = i.toDouble() / (count - 1).coerceAtLeast(1)
+        val t = i.toDouble() / sampleRate
+        val env = sin(PI * p) * exp(-p * 2.4)
+        val tone = sin(2.0 * PI * 680.0 * t) + 0.35 * sin(2.0 * PI * 1020.0 * t)
+        out[i] = (tone / 1.35 * env * 0.88).toSafeShort()
+    }
+    return out
+}
+
+private fun synthZipperZip(sampleRate: Int): ShortArray {
+    // Cheerful ascending mini zipper teeth flutter with exact zero endpoints
+    val tooth = fun(baseHz: Double): ShortArray {
+        val count = (sampleRate * 16) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val p = i.toDouble() / (count - 1).coerceAtLeast(1)
+            val t = i.toDouble() / sampleRate
+            val env = sin(PI * p)
+            out[i] = (sin(2.0 * PI * baseHz * t) * env * 0.27).toSafeShort()
+        }
+        return out
+    }
+    return concatPcmWithGap(
+        parts = listOf(tooth(580.0), tooth(710.0), tooth(860.0), tooth(1020.0)),
+        gapMs = 6,
+        sampleRate = sampleRate,
+    )
+}
+
+private fun synthLatchSnap(sampleRate: Int): ShortArray {
+    // Chunky wooden bolt slide (DC-free windowed filtered noise) + thunk
+    val slideCount = (sampleRate * 48) / 1000
+    val rawSlide = DoubleArray(slideCount)
+    val windows = DoubleArray(slideCount)
+    val rng = Random(810)
+    var smoothed = 0.0
+    var weightedSum = 0.0
+    var weightSum = 0.0
+    for (i in 0 until slideCount) {
+        val p = i.toDouble() / (slideCount - 1).coerceAtLeast(1)
+        val w = sin(PI * p)
+        smoothed = smoothed * 0.72 + rng.nextDouble(-1.0, 1.0) * 0.28
+        rawSlide[i] = smoothed
+        windows[i] = w
+        weightedSum += smoothed * w
+        weightSum += w
+    }
+    val offset = if (weightSum > 0.0) weightedSum / weightSum else 0.0
+    val slide = ShortArray(slideCount)
+    for (i in 0 until slideCount) {
+        slide[i] = ((rawSlide[i] - offset) * windows[i] * 0.50).toSafeShort()
+    }
+    val thunkCount = (sampleRate * 42) / 1000
+    val thunk = ShortArray(thunkCount)
+    var phase = 0.0
+    for (i in 0 until thunkCount) {
+        val p = i.toDouble() / (thunkCount - 1).coerceAtLeast(1)
+        phase += 2.0 * PI * (340.0 - 160.0 * p) / sampleRate
+        thunk[i] = (sin(phase) * sin(PI * p) * exp(-p * 2.0) * 0.72).toSafeShort()
+    }
+    return concatPcmWithGap(parts = listOf(slide, thunk), gapMs = 8, sampleRate = sampleRate)
 }

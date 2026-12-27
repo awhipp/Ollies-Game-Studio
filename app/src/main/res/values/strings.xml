@@ -288,4 +288,17 @@
     <string name="drums_tambourine">Tambourine</string>
     <string name="drums_triangle">Triangle</string>
     <string name="drums_pad_description">%1$s pad. Tap to play!</string>
+
+    <!-- Toddler Busy Board strings -->
+    <string name="gamelet_busyboard_title">Busy Board</string>
+    <string name="gamelet_busyboard_subtitle">Flip switches, spin gears &amp; slide latches</string>
+    <string name="busyboard_switch_on_description">Light switch is on. Tap to flip off!</string>
+    <string name="busyboard_switch_off_description">Light switch is off. Tap to flip on!</string>
+    <string name="busyboard_doorbell_description">Doorbell button. Tap to ring!</string>
+    <string name="busyboard_gears_description">Spinning gears. Tap or spin with a finger!</string>
+    <string name="busyboard_spring_description">Springy boing button. Tap to bounce!</string>
+    <string name="busyboard_zipper_open_description">Zipper is open. Slide or tap to zip closed!</string>
+    <string name="busyboard_zipper_closed_description">Zipper is closed. Slide or tap to unzip!</string>
+    <string name="busyboard_latch_open_description">Wooden latch is open. Slide or tap to close!</string>
+    <string name="busyboard_latch_closed_description">Wooden latch is closed. Slide or tap to open!</string>
 </resources>

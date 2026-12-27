@@ -16,6 +16,8 @@ import com.example.gamelets.blocks.BlockTowerBadgeIllustration
 import com.example.gamelets.blocks.BlockTowerGameletScreen
 import com.example.gamelets.bubbles.BubblePopBadgeIllustration
 import com.example.gamelets.bubbles.BubblePopGameletScreen
+import com.example.gamelets.busyboard.BusyBoardBadgeIllustration
+import com.example.gamelets.busyboard.BusyBoardGameletScreen
 import com.example.gamelets.coloring.ColoringGameletScreen
 import com.example.gamelets.countingjar.CountingJarBadgeIllustration
 import com.example.gamelets.countingjar.CountingJarGameletScreen
@@ -69,6 +71,9 @@ import com.example.ui.theme.ToyCrimsonSoft
 import com.example.ui.theme.ToyEmerald
 import com.example.ui.theme.ToyEmeraldDeep
 import com.example.ui.theme.ToyEmeraldSoft
+import com.example.ui.theme.ToyHoney
+import com.example.ui.theme.ToyHoneyDeep
+import com.example.ui.theme.ToyHoneySoft
 import com.example.ui.theme.ToyIndigo
 import com.example.ui.theme.ToyIndigoDeep
 import com.example.ui.theme.ToyIndigoSoft
@@ -307,6 +312,17 @@ object GameletRegistry {
             softBgColor = ToyCrimsonSoft,
             badgeContent = { mod -> DrumBandBadgeIllustration(mod) },
             content = { audio -> DrumBandGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "busyboard",
+            titleRes = R.string.gamelet_busyboard_title,
+            subtitleRes = R.string.gamelet_busyboard_subtitle,
+            primaryColor = ToyHoney,
+            shadowColor = ToyHoneyDeep,
+            softBgColor = ToyHoneySoft,
+            contentColor = InkNavy,
+            badgeContent = { mod -> BusyBoardBadgeIllustration(mod) },
+            content = { audio -> BusyBoardGameletScreen(audio = audio) },
         ),
     )
 
