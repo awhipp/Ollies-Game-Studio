@@ -7,7 +7,7 @@ Guidance for AI coding agents and contributors working in **Ollie's Game Studio*
 Ollie's Game Studio is an offline, ad-free, paywall-free Android tablet app designed for a toddler. It provides a single horizontal-landscape hub hosting modular mini-games ("gamelets") behind a 3-second hold-to-unlock Parent Lock.
 
 Keep these non-negotiable guardrails intact for every change:
-- **100% offline**: Do not add `INTERNET` or other sensitive Android permissions, ads, analytics, tracking, accounts, or external links.
+- **100% offline**: Do not add `INTERNET` or other sensitive Android permissions, ads, analytics, tracking, accounts, or in-app web content. The sole allowed external link is the parent-only `ACTION_VIEW` browser link to GitHub Releases inside the unlocked Parent Settings pop-up (hidden whenever `isLocked == true`).
 - **Toddler-safe UX**: Optimize for landscape tablet displays, large touch targets, crisp high-contrast visuals, and clear spoken audio labels.
 - **Parent Lock integrity**: Never weaken or bypass the 3-second hold-to-unlock control or the `BackHandler` swallow when `isLocked == true`.
 - **Sideload distribution**: This app is not distributed through the Play Store. APKs are published directly to GitHub Releases and sideloaded onto tablets.
@@ -17,11 +17,12 @@ Keep these non-negotiable guardrails intact for every change:
 | Path | Responsibility |
 | --- | --- |
 | `app/src/main/java/com/example/MainActivity.kt` | Edge-to-edge setup, `sensorLandscape` activity host, immersive system-bar toggle, owns `StudioAudioEngine` lifecycle. |
-| `app/src/main/java/com/example/ui/OlliesStudioApp.kt` | Top-level state wiring and `AnimatedContent` transition between hub and active gamelet stage. |
-| `app/src/main/java/com/example/ui/StudioViewModel.kt` | `StudioUiState` (`activeGameletId`, `isLocked`, `soundEffectsEnabled`, `gentleSpeechPace`) and state transitions. |
-| `app/src/main/java/com/example/ui/hub/StudioHubScreen.kt` | 2-column `LazyVerticalGrid` hub, parent audio toggles, and `Play & Lock` launch action. |
-| `app/src/main/java/com/example/ui/stage/GameletStageFrame.kt` | Shared wrapper for every gamelet: unlocked top bar, locked `BackHandler` swallow, corner `HoldToUnlockButton`. |
-| `app/src/main/java/com/example/ui/components/ToyComponents.kt` | Shared tactile UI primitives (`ToyBlockCard`, `ToyPillButton`, `HoldToUnlockButton`, `SparkleBurstOverlay`). |
+| `app/src/main/java/com/example/ui/OlliesStudioApp.kt` | Top-level state wiring, `StudioSettingsDialog` host, and `AnimatedContent` transition between hub and active gamelet stage. |
+| `app/src/main/java/com/example/ui/StudioViewModel.kt` | `StudioUiState` (`activeGameletId`, `isLocked`, `soundEffectsEnabled`, `voiceMode`) and state transitions. |
+| `app/src/main/java/com/example/ui/hub/StudioHubScreen.kt` | 2-column `LazyVerticalGrid` hub and subtle parent Settings button (gamelets always open unlocked). |
+| `app/src/main/java/com/example/ui/stage/GameletStageFrame.kt` | Shared wrapper for every gamelet: single persistent `68.dp` header bar, 3s hold-to-lock / hold-to-unlock, locked `BackHandler` swallow. |
+| `app/src/main/java/com/example/ui/components/StudioSettingsDialog.kt` | Parent Settings pop-up: Sounds toggle, Voice mode cycle, app version, and external GitHub Releases link. |
+| `app/src/main/java/com/example/ui/components/ToyComponents.kt` | Shared tactile UI primitives (`ToyBlockCard`, `ToyPillButton`, `holdToConfirm`, `HoldToLockButton`, `HoldToUnlockButton`, `SettingsIconButton`, `SparkleBurstOverlay`). |
 | `app/src/main/java/com/example/ui/theme/` | Sunny Storybook Toybox palette (`Color.kt`), Material 3 theme (`Theme.kt`), `FredokaFontFamily` / `NunitoFontFamily` (`Type.kt`). |
 | `app/src/main/java/com/example/audio/StudioAudioEngine.kt` | Toddler-paced `TextToSpeech` controller (`QUEUE_FLUSH` for rapid taps) paired with synthesized chimes. |
 | `app/src/main/java/com/example/audio/PlayfulSoundSynth.kt` | Offline PCM marimba and playful chime synthesizer (gracefully no-ops in headless/test envs). |
