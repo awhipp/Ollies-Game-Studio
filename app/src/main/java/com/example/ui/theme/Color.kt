@@ -58,5 +58,13 @@ val ToyLime = Color(0xFF8BC34A)
 val ToyLimeDeep = Color(0xFF5F9325)
 val ToyLimeSoft = Color(0xFFEEF7E1)
 
+val ToyRaspberry = Color(0xFFD81B60)
+val ToyRaspberryDeep = Color(0xFFA00F47)
+val ToyRaspberrySoft = Color(0xFFFCE4EC)
+
+val ToyCobalt = Color(0xFF2B6EF2)
+val ToyCobaltDeep = Color(0xFF1A4AB8)
+val ToyCobaltSoft = Color(0xFFE3ECFF)
+
 val ToyCharcoal = Color(0xFF2E3440)
 val ToyCharcoalDeep = Color(0xFF1A1E26)

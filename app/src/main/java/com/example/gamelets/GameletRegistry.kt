@@ -27,10 +27,14 @@ import com.example.gamelets.learn.ColorsGameletScreen
 import com.example.gamelets.learn.PaintSplashIllustration
 import com.example.gamelets.learn.ShapeIllustration
 import com.example.gamelets.learn.ShapesGameletScreen
+import com.example.gamelets.minitown.MiniTownBadgeIllustration
+import com.example.gamelets.minitown.MiniTownGameletScreen
 import com.example.gamelets.peekaboo.PeekabooBadgeIllustration
 import com.example.gamelets.peekaboo.PeekabooGameletScreen
 import com.example.gamelets.popup.PopupToyBadgeIllustration
 import com.example.gamelets.popup.PopupToyGameletScreen
+import com.example.gamelets.stickers.StickerBadgeIllustration
+import com.example.gamelets.stickers.StickerSceneGameletScreen
 import com.example.gamelets.xylophone.XylophoneBadgeIllustration
 import com.example.gamelets.xylophone.XylophoneGameletScreen
 import com.example.ui.theme.InkNavy
@@ -40,6 +44,9 @@ import com.example.ui.theme.ToyBerrySoft
 import com.example.ui.theme.ToyBrown
 import com.example.ui.theme.ToyBrownDeep
 import com.example.ui.theme.ToyBrownSoft
+import com.example.ui.theme.ToyCobalt
+import com.example.ui.theme.ToyCobaltDeep
+import com.example.ui.theme.ToyCobaltSoft
 import com.example.ui.theme.ToyCoral
 import com.example.ui.theme.ToyCoralDeep
 import com.example.ui.theme.ToyCoralSoft
@@ -58,6 +65,9 @@ import com.example.ui.theme.ToyOrangeSoft
 import com.example.ui.theme.ToyPink
 import com.example.ui.theme.ToyPinkDeep
 import com.example.ui.theme.ToyPinkSoft
+import com.example.ui.theme.ToyRaspberry
+import com.example.ui.theme.ToyRaspberryDeep
+import com.example.ui.theme.ToyRaspberrySoft
 import com.example.ui.theme.ToySky
 import com.example.ui.theme.ToySkyDeep
 import com.example.ui.theme.ToySkySoft
@@ -202,6 +212,26 @@ object GameletRegistry {
             contentColor = InkNavy,
             badgeContent = { mod -> GardenBadgeIllustration(mod) },
             content = { audio -> GardenGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "stickers",
+            titleRes = R.string.gamelet_stickers_title,
+            subtitleRes = R.string.gamelet_stickers_subtitle,
+            primaryColor = ToyRaspberry,
+            shadowColor = ToyRaspberryDeep,
+            softBgColor = ToyRaspberrySoft,
+            badgeContent = { mod -> StickerBadgeIllustration(mod) },
+            content = { audio -> StickerSceneGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "minitown",
+            titleRes = R.string.gamelet_minitown_title,
+            subtitleRes = R.string.gamelet_minitown_subtitle,
+            primaryColor = ToyCobalt,
+            shadowColor = ToyCobaltDeep,
+            softBgColor = ToyCobaltSoft,
+            badgeContent = { mod -> MiniTownBadgeIllustration(mod) },
+            content = { audio -> MiniTownGameletScreen(audio = audio) },
         ),
     )
 

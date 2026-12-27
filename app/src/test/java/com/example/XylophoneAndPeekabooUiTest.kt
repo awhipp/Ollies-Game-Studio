@@ -6,6 +6,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.audio.SoundEffect
@@ -46,7 +47,7 @@ class XylophoneAndPeekabooUiTest {
             }
         }
 
-        // Compact 3x4 hub shows all 11 gamelets simultaneously on 1280x800
+        // Scrollable 4-column hub shows all 13 gamelets on 1280x800 and scrolls cleanly as it grows
         listOf(
             "coloring",
             "animals",
@@ -59,7 +60,10 @@ class XylophoneAndPeekabooUiTest {
             "countingjar",
             "popup",
             "garden",
+            "stickers",
+            "minitown",
         ).forEach { id ->
+            composeTestRule.onNodeWithTag("gamelet_hub_grid").performScrollToKey(id)
             composeTestRule.onNodeWithTag("gamelet_card_$id").assertIsDisplayed()
         }
 
