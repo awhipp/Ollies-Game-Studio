@@ -41,6 +41,8 @@ import com.example.gamelets.minitown.MiniTownBadgeIllustration
 import com.example.gamelets.minitown.MiniTownGameletScreen
 import com.example.gamelets.paintbycolor.PaintByColorBadgeIllustration
 import com.example.gamelets.paintbycolor.PaintByColorGameletScreen
+import com.example.gamelets.pegboard.PegboardBadgeIllustration
+import com.example.gamelets.pegboard.RainbowPegboardGameletScreen
 import com.example.gamelets.peekaboo.PeekabooBadgeIllustration
 import com.example.gamelets.peekaboo.PeekabooGameletScreen
 import com.example.gamelets.popup.PopupToyBadgeIllustration
@@ -101,6 +103,9 @@ import com.example.ui.theme.ToyOrangeSoft
 import com.example.ui.theme.ToyPink
 import com.example.ui.theme.ToyPinkDeep
 import com.example.ui.theme.ToyPinkSoft
+import com.example.ui.theme.ToyPlum
+import com.example.ui.theme.ToyPlumDeep
+import com.example.ui.theme.ToyPlumSoft
 import com.example.ui.theme.ToyRaspberry
 import com.example.ui.theme.ToyRaspberryDeep
 import com.example.ui.theme.ToyRaspberrySoft
@@ -391,6 +396,17 @@ object GameletRegistry {
             contentColor = InkNavy,
             badgeContent = { mod -> ShapeTrainBadgeIllustration(mod) },
             content = { audio -> ShapeSorterTrainGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "pegboard",
+            category = GameletCategory.ART,
+            titleRes = R.string.gamelet_pegboard_title,
+            subtitleRes = R.string.gamelet_pegboard_subtitle,
+            primaryColor = ToyPlum,
+            shadowColor = ToyPlumDeep,
+            softBgColor = ToyPlumSoft,
+            badgeContent = { mod -> PegboardBadgeIllustration(mod) },
+            content = { audio -> RainbowPegboardGameletScreen(audio = audio) },
         ),
     )
 
