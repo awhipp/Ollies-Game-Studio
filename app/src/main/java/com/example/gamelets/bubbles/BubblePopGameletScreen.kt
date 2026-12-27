@@ -1,11 +1,22 @@
 package com.example.gamelets.bubbles
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,8 +27,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -39,15 +51,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.audio.SoundEffect
 import com.example.gamelets.GameletAudioCallbacks
-import com.example.gamelets.numberWordResId
+import com.example.gamelets.LaunchFrameTicker
+import com.example.gamelets.formatCountForSpeech
 import com.example.ui.components.SparkleBurstOverlay
-import com.example.ui.theme.CreamBackground
 import com.example.ui.theme.InkNavy
 import com.example.ui.theme.PaperWhite
 import com.example.ui.theme.ToyBerry
@@ -55,11 +68,11 @@ import com.example.ui.theme.ToyCoral
 import com.example.ui.theme.ToyMeadow
 import com.example.ui.theme.ToyOrange
 import com.example.ui.theme.ToyPink
-import com.example.ui.theme.ToyPinkSoft
 import com.example.ui.theme.ToySky
 import com.example.ui.theme.ToySkySoft
 import com.example.ui.theme.ToySun
 import com.example.ui.theme.ToyTeal
+import com.example.ui.theme.ToyTealSoft
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -85,10 +98,11 @@ private fun bubbleColor(palette: BubblePaletteColor): Color = when (palette) {
 }
 
 /**
- * Offline, zero-penalty sensory Bubble Pop gamelet. Slow glossy bubbles drift
- * gently upward with horizontal sway; multi-touch taps pop bubbles immediately
- * with POP audio, sparkle bursts, and cycling 1–10 spoken counts (respecting
- * VoiceMode.OFF). Giant bubbles wobble/grow across 3 taps then split into 3 minis.
+ * Offline, zero-penalty sensory Bubble Pop gamelet. Prominent high-contrast
+ * bubbles drift gently upward with horizontal sway; multi-touch taps pop them
+ * immediately with POP audio, sparkle bursts, and endless spoken counting
+ * (respecting VoiceMode.OFF). Giant bubbles wobble/grow across 3 taps then
+ * split into 3 minis.
  */
 @Composable
 fun BubblePopGameletScreen(
@@ -111,7 +125,7 @@ fun BubblePopGameletScreen(
         audio.playEffect(SoundEffect.POP)
 
         val tint = result.hitColor?.let { bubbleColor(it) } ?: ToyPink
-        val burstDiameter = (result.hitRadiusPx * 3.1f).coerceAtLeast(with(density) { 128.dp.toPx() })
+        val burstDiameter = (result.hitRadiusPx * 3.1f).coerceAtLeast(with(density) { 140.dp.toPx() })
         val burstId = nextBurstId++
         if (activeBursts.size >= 12) {
             activeBursts.removeAt(0)
@@ -130,38 +144,52 @@ fun BubblePopGameletScreen(
             BubbleTapOutcome.GIANT_WOBBLE -> Unit
             BubbleTapOutcome.GIANT_BURST -> {
                 audio.playEffect(SoundEffect.SPARKLE)
-                audio.speakPrompt(resources.getString(R.string.bubbles_big_pop_announcement))
+                val count = result.spokenCount
+                if (count != null) {
+                    audio.speakPrompt(formatCountForSpeech(resources, count))
+                }
             }
             BubbleTapOutcome.POPPED -> {
                 val count = result.spokenCount
                 if (count != null) {
-                    audio.speakPrompt(resources.getString(numberWordResId(count)))
+                    audio.speakPrompt(formatCountForSpeech(resources, count))
                 }
             }
             BubbleTapOutcome.MISS -> Unit
         }
     }
 
-    LaunchedEffect(Unit) {
-        var lastNanos = 0L
-        while (true) {
-            val nowNanos = withFrameNanos { it }
-            if (lastNanos != 0L) {
-                val dtSec = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                simState = stepBubbleSimulation(simState, dtSec)
-            }
-            lastNanos = nowNanos
+    LaunchFrameTicker { dtSec ->
+        simState = stepBubbleSimulation(simState, dtSec)
+    }
+
+    val countBounce = remember { Animatable(1f) }
+    LaunchedEffect(simState.popCount) {
+        if (simState.popCount > 0) {
+            countBounce.snapTo(1.20f)
+            countBounce.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
         }
     }
 
     val playfieldDescription = stringResource(R.string.bubbles_playfield_description)
+    val countDescription = stringResource(R.string.bubbles_count_description, simState.popCount)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(ToySkySoft, CreamBackground, ToyPinkSoft.copy(alpha = 0.5f)),
+                    colors = listOf(
+                        ToySky.copy(alpha = 0.36f),
+                        ToySkySoft,
+                        ToyTealSoft.copy(alpha = 0.60f),
+                    ),
                 ),
             )
             .onSizeChanged { playfieldSize = it }
@@ -201,11 +229,41 @@ fun BubblePopGameletScreen(
                 }
             },
     ) {
-        // Soft clouds + floating glossy soap bubbles
+        // Soft clouds + bold, high-contrast floating soap bubbles
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawDecorativeClouds()
             simState.bubbles.forEach { bubble ->
                 drawStorybookBubble(bubble)
+            }
+        }
+
+        // Non-interactive top-left counter pill showing endless pop total
+        if (simState.popCount > 0) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = PaperWhite.copy(alpha = 0.92f),
+                border = BorderStroke(3.dp, ToySun),
+                shadowElevation = 4.dp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(16.dp)
+                    .widthIn(min = 72.dp)
+                    .heightIn(min = 48.dp)
+                    .scale(countBounce.value)
+                    .testTag("bubbles_count_badge")
+                    .semantics { contentDescription = countDescription },
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = simState.popCount.toString(),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = InkNavy,
+                    )
+                }
             }
         }
 
@@ -238,7 +296,7 @@ fun BubblePopGameletScreen(
 }
 
 private fun DrawScope.drawDecorativeClouds() {
-    val cloudColor = PaperWhite.copy(alpha = 0.65f)
+    val cloudColor = PaperWhite.copy(alpha = 0.48f)
     val w = size.width
     val h = size.height
 
@@ -271,61 +329,73 @@ private fun DrawScope.drawStorybookBubble(bubble: BubbleEntity) {
     val topLeft = Offset(cx - rx, cy - ry)
     val ovalSize = Size(rx * 2f, ry * 2f)
 
-    // Soft translucent tinted body
+    // Vibrant high-contrast bubble body so bubbles pop clearly off the sky
     drawOval(
         brush = Brush.radialGradient(
             colors = listOf(
-                PaperWhite.copy(alpha = 0.52f),
-                tint.copy(alpha = 0.28f),
-                tint.copy(alpha = 0.52f),
+                PaperWhite.copy(alpha = 0.62f),
+                tint.copy(alpha = 0.44f),
+                tint.copy(alpha = 0.78f),
             ),
-            center = Offset(cx - rx * 0.22f, cy - ry * 0.22f),
-            radius = baseR * 1.2f,
+            center = Offset(cx - rx * 0.24f, cy - ry * 0.24f),
+            radius = baseR * 1.18f,
         ),
         topLeft = topLeft,
         size = ovalSize,
     )
 
-    // Iridescent inner rim + crisp subtle outline for visibility on bright skies
+    // Saturated colored inner rim + crisp InkNavy outer outline
     drawOval(
-        color = tint.copy(alpha = 0.78f),
+        color = tint.copy(alpha = 0.96f),
         topLeft = topLeft,
         size = ovalSize,
-        style = Stroke(width = (baseR * 0.085f).coerceAtLeast(3f)),
+        style = Stroke(width = (baseR * 0.11f).coerceAtLeast(4.5f)),
     )
     drawOval(
-        color = InkNavy.copy(alpha = 0.16f),
+        color = InkNavy.copy(alpha = 0.44f),
         topLeft = topLeft,
         size = ovalSize,
-        style = Stroke(width = 2.2f),
+        style = Stroke(width = (baseR * 0.045f).coerceIn(3.5f, 5f)),
     )
 
-    // Glossy specular crescent & mini shine dot
+    // Bright glossy specular crescent & rainbow sheen dot
     drawArc(
-        color = PaperWhite.copy(alpha = 0.88f),
+        color = PaperWhite.copy(alpha = 0.94f),
         startAngle = 200f,
-        sweepAngle = 62f,
+        sweepAngle = 64f,
         useCenter = false,
         topLeft = Offset(cx - rx * 0.72f, cy - ry * 0.72f),
         size = Size(rx * 1.44f, ry * 1.44f),
         style = Stroke(
-            width = (baseR * 0.14f).coerceAtLeast(4f),
+            width = (baseR * 0.15f).coerceAtLeast(5f),
             cap = StrokeCap.Round,
         ),
     )
     drawCircle(
-        color = PaperWhite.copy(alpha = 0.80f),
-        radius = (baseR * 0.10f).coerceAtLeast(3f),
-        center = Offset(cx + rx * 0.42f, cy + ry * 0.36f),
+        color = PaperWhite.copy(alpha = 0.88f),
+        radius = (baseR * 0.11f).coerceAtLeast(3.5f),
+        center = Offset(cx + rx * 0.40f, cy + ry * 0.36f),
+    )
+    drawArc(
+        color = ToySun.copy(alpha = 0.52f),
+        startAngle = 22f,
+        sweepAngle = 44f,
+        useCenter = false,
+        topLeft = Offset(cx - rx * 0.76f, cy - ry * 0.76f),
+        size = Size(rx * 1.52f, ry * 1.52f),
+        style = Stroke(
+            width = (baseR * 0.075f).coerceAtLeast(3f),
+            cap = StrokeCap.Round,
+        ),
     )
 
-    // Giant bubble shows playful rainbow halo ring + tap progress dots
+    // Giant bubble shows playful golden halo ring + tap progress dots
     if (bubble.kind == BubbleKind.GIANT) {
         drawOval(
-            color = ToySun.copy(alpha = 0.72f),
+            color = ToySun.copy(alpha = 0.90f),
             topLeft = Offset(cx - rx * 1.09f, cy - ry * 1.09f),
             size = Size(rx * 2.18f, ry * 2.18f),
-            style = Stroke(width = 4f),
+            style = Stroke(width = 6f),
         )
         val dotCount = bubble.tapsRequired
         val dotSpacing = baseR * 0.36f
@@ -334,15 +404,15 @@ private fun DrawScope.drawStorybookBubble(bubble: BubbleEntity) {
         for (i in 0 until dotCount) {
             val filled = i < bubble.tapsTaken
             drawCircle(
-                color = if (filled) ToySun else PaperWhite.copy(alpha = 0.75f),
-                radius = (baseR * 0.11f).coerceAtLeast(5f),
+                color = if (filled) ToySun else PaperWhite.copy(alpha = 0.85f),
+                radius = (baseR * 0.12f).coerceAtLeast(6f),
                 center = Offset(startX + i * dotSpacing, dotY),
             )
             drawCircle(
-                color = InkNavy.copy(alpha = 0.45f),
-                radius = (baseR * 0.11f).coerceAtLeast(5f),
+                color = InkNavy.copy(alpha = 0.65f),
+                radius = (baseR * 0.12f).coerceAtLeast(6f),
                 center = Offset(startX + i * dotSpacing, dotY),
-                style = Stroke(width = 2.5f),
+                style = Stroke(width = 3f),
             )
         }
     }
@@ -366,11 +436,11 @@ fun BubblePopBadgeIllustration(modifier: Modifier = Modifier) {
         )
 
         bubbles.forEach { (center, r, color) ->
-            drawCircle(color.copy(alpha = 0.36f), r, center)
-            drawCircle(color, r, center, style = Stroke(width = (r * 0.16f).coerceAtLeast(2.5f)))
-            drawCircle(InkNavy.copy(alpha = 0.30f), r, center, style = Stroke(width = 2f))
+            drawCircle(color.copy(alpha = 0.46f), r, center)
+            drawCircle(color, r, center, style = Stroke(width = (r * 0.18f).coerceAtLeast(2.5f)))
+            drawCircle(InkNavy.copy(alpha = 0.42f), r, center, style = Stroke(width = 2.4f))
             drawArc(
-                color = PaperWhite.copy(alpha = 0.92f),
+                color = PaperWhite.copy(alpha = 0.94f),
                 startAngle = 200f,
                 sweepAngle = 60f,
                 useCenter = false,
@@ -379,7 +449,7 @@ fun BubblePopBadgeIllustration(modifier: Modifier = Modifier) {
                 style = Stroke(width = (r * 0.20f).coerceAtLeast(2.5f), cap = StrokeCap.Round),
             )
             drawCircle(
-                color = PaperWhite.copy(alpha = 0.85f),
+                color = PaperWhite.copy(alpha = 0.88f),
                 radius = r * 0.13f,
                 center = Offset(center.x + r * 0.38f, center.y + r * 0.34f),
             )

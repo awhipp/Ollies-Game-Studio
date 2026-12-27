@@ -54,7 +54,6 @@ fun AnimalsGameletScreen(
             audio.speakAnimal(
                 animalId = item.id,
                 text = label,
-                noteIndex = item.noteIndex,
             )
         },
         artwork = { item, _, artModifier ->

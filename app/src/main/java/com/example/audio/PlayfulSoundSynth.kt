@@ -53,6 +53,18 @@ class PlayfulSoundSynth {
         1760.00,
     )
 
+    private val cachedEffects: Set<SoundEffect> = setOf(
+        SoundEffect.POP,
+        SoundEffect.BLOCK_DROP,
+        SoundEffect.UNDO,
+        SoundEffect.SPARKLE,
+    )
+    private val effectBuffers: Map<SoundEffect, ShortArray> = SoundEffect.entries.associateWith { effect ->
+        synthesizeEffectPcm(effect)
+    }
+    private val cachedEffectTracks: MutableMap<SoundEffect, AudioTrack?> = mutableMapOf()
+    private val cachedEffectLocks: Map<SoundEffect, Any> = cachedEffects.associateWith { Any() }
+
     private val noteBuffers: Array<ShortArray> = Array(pentatonicHz.size) { index ->
         synthesizeMarimba(freq = pentatonicHz[index], durationMs = NOTE_DURATION_MS, volume = 0.44)
     }
@@ -74,58 +86,66 @@ class PlayfulSoundSynth {
 
     fun playEffect(effect: SoundEffect) {
         if (released) return
-        effectScope.launch {
-            if (released) return@launch
-            val pcm = when (effect) {
-                SoundEffect.POP -> synthesizePitchGlide(
-                    startHz = 360.0,
-                    endHz = 690.0,
-                    durationMs = 85,
-                    volume = 0.36,
-                )
-                SoundEffect.SPARKLE -> synthesizeSequence(
-                    notes = listOf(783.99 to 70, 1046.50 to 95),
-                    volume = 0.35,
-                )
-                SoundEffect.LOCK -> synthesizeSequence(
-                    notes = listOf(523.25 to 70, 392.00 to 100),
-                    volume = 0.36,
-                )
-                SoundEffect.UNLOCK -> synthesizeSequence(
-                    notes = listOf(523.25 to 75, 659.25 to 75, 783.99 to 130),
-                    volume = 0.40,
-                )
-                SoundEffect.CLEAR_PAGE -> synthesizePitchGlide(
-                    startHz = 720.0,
-                    endHz = 320.0,
-                    durationMs = 160,
-                    volume = 0.34,
-                )
-                SoundEffect.UNDO -> synthesizePitchGlide(
-                    startHz = 540.0,
-                    endHz = 410.0,
-                    durationMs = 95,
-                    volume = 0.32,
-                )
-                SoundEffect.BLOCK_DROP -> synthesizePitchGlide(
-                    startHz = 220.0,
-                    endHz = 110.0,
-                    durationMs = 65,
-                    volume = 0.38,
-                )
-                SoundEffect.TOWER_CRASH -> synthesizeSequence(
-                    notes = listOf(
-                        523.25 to 55,
-                        392.00 to 55,
-                        329.63 to 60,
-                        261.63 to 70,
-                        196.00 to 95,
-                    ),
-                    volume = 0.38,
-                )
+        val pcm = effectBuffers[effect] ?: return
+        if (effect in cachedEffects) {
+            effectScope.launch {
+                playCachedEffect(effect, pcm)
             }
-            playOneShotPcm(pcm)
+        } else {
+            effectScope.launch {
+                if (released) return@launch
+                playOneShotPcm(pcm)
+            }
         }
+    }
+
+    private fun synthesizeEffectPcm(effect: SoundEffect): ShortArray = when (effect) {
+        SoundEffect.POP -> synthesizePitchGlide(
+            startHz = 360.0,
+            endHz = 690.0,
+            durationMs = 85,
+            volume = 0.36,
+        )
+        SoundEffect.SPARKLE -> synthesizeSequence(
+            notes = listOf(783.99 to 70, 1046.50 to 95),
+            volume = 0.35,
+        )
+        SoundEffect.LOCK -> synthesizeSequence(
+            notes = listOf(523.25 to 70, 392.00 to 100),
+            volume = 0.36,
+        )
+        SoundEffect.UNLOCK -> synthesizeSequence(
+            notes = listOf(523.25 to 75, 659.25 to 75, 783.99 to 130),
+            volume = 0.40,
+        )
+        SoundEffect.CLEAR_PAGE -> synthesizePitchGlide(
+            startHz = 720.0,
+            endHz = 320.0,
+            durationMs = 160,
+            volume = 0.34,
+        )
+        SoundEffect.UNDO -> synthesizePitchGlide(
+            startHz = 540.0,
+            endHz = 410.0,
+            durationMs = 95,
+            volume = 0.32,
+        )
+        SoundEffect.BLOCK_DROP -> synthesizePitchGlide(
+            startHz = 220.0,
+            endHz = 110.0,
+            durationMs = 65,
+            volume = 0.38,
+        )
+        SoundEffect.TOWER_CRASH -> synthesizeSequence(
+            notes = listOf(
+                523.25 to 55,
+                392.00 to 55,
+                329.63 to 60,
+                261.63 to 70,
+                196.00 to 95,
+            ),
+            volume = 0.38,
+        )
     }
 
     fun release() {
@@ -139,10 +159,44 @@ class PlayfulSoundSynth {
                 safeStopAndRelease(track)
             }
         }
+        for ((effect, lock) in cachedEffectLocks) {
+            synchronized(lock) {
+                val track = cachedEffectTracks.remove(effect)
+                safeStopAndRelease(track)
+            }
+        }
         val toRelease = synchronized(activeEffectTracks) {
             activeEffectTracks.toList().also { activeEffectTracks.clear() }
         }
         toRelease.forEach { safeStopAndRelease(it) }
+    }
+
+    private fun playCachedEffect(effect: SoundEffect, samples: ShortArray) {
+        val lock = cachedEffectLocks[effect] ?: return
+        synchronized(lock) {
+            if (released) return
+            try {
+                val existing = cachedEffectTracks[effect]
+                val track = if (existing != null && existing.state == AudioTrack.STATE_INITIALIZED) {
+                    if (existing.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                        existing.stop()
+                    }
+                    existing.reloadStaticData()
+                    existing
+                } else {
+                    safeStopAndRelease(existing)
+                    createStaticTrack(samples)?.also {
+                        it.write(samples, 0, samples.size)
+                        cachedEffectTracks[effect] = it
+                    }
+                }
+                if (!released) {
+                    track?.play()
+                }
+            } catch (_: Throwable) {
+                safeStopAndRelease(cachedEffectTracks.remove(effect))
+            }
+        }
     }
 
     private fun playCachedNote(slot: Int) {

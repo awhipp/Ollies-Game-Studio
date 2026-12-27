@@ -2,13 +2,11 @@ package com.example.gamelets.countingjar
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +35,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -55,21 +52,26 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.audio.SoundEffect
 import com.example.gamelets.GameletAudioCallbacks
-import com.example.gamelets.numberWordResId
+import com.example.gamelets.LaunchFrameTicker
+import com.example.gamelets.formatCountForSpeech
 import com.example.ui.components.SparkleBurstOverlay
 import com.example.ui.components.ToyPillButton
 import com.example.ui.theme.CreamBackground
@@ -109,11 +111,14 @@ private val ItemPalette = listOf(
     ToyTeal,
 )
 
+private fun itemDotColor(item: JarItem): Color =
+    if (item.kind == JarItemTheme.DUCKS) ToySun else ItemPalette[item.colorIndex % ItemPalette.size]
+
 /**
- * Offline hands-on 1–10 Counting Jar gamelet. Tapping the clear jar drops a
- * chunky star, marble, or rubber duck into a countable 4–3–2–1 layout with a
- * rising 10-note pentatonic chime and spoken number. All 10 items remain in the
- * jar after celebrating until the toddler taps Dump!
+ * Offline hands-on 1–10 physics Counting Jar gamelet. Tapping anywhere across
+ * the clear glass jar drops a chunky star, marble, or rubber duck at that X
+ * coordinate to tumble, bounce, and jostle with existing toys. Switching the
+ * picker changes only future drops so toddlers can mix and match freely.
  */
 @Composable
 fun CountingJarGameletScreen(
@@ -124,26 +129,27 @@ fun CountingJarGameletScreen(
     val haptics = LocalHapticFeedback.current
 
     var state by remember { mutableStateOf(createInitialCountingJarState()) }
+    var dropZoneSize by remember { mutableStateOf(IntSize.Zero) }
 
-    val handleDrop by rememberUpdatedState<() -> Unit> {
-        val result = dropJarItem(state)
+    val handleDropAt by rememberUpdatedState<(Float?) -> Unit> { xFrac ->
+        val result = dropJarItem(state, dropXFrac = xFrac)
         state = result.nextState
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         when (result.outcome) {
             DropJarOutcome.DROPPED -> {
-                val word = resources.getString(numberWordResId(result.newCount))
+                val word = formatCountForSpeech(resources, result.newCount)
                 audio.speakItem(text = word, noteIndex = result.newCount - 1)
             }
             DropJarOutcome.FILLED_TO_TEN -> {
                 audio.playEffect(SoundEffect.SPARKLE)
                 audio.speakItem(
-                    text = resources.getString(R.string.countingjar_full_announcement),
+                    text = formatCountForSpeech(resources, MAX_JAR_COUNT),
                     noteIndex = MAX_JAR_COUNT - 1,
                 )
             }
             DropJarOutcome.ALREADY_FULL -> {
                 audio.playEffect(SoundEffect.SPARKLE)
-                audio.speakPrompt(resources.getString(R.string.number_10))
+                audio.speakPrompt(formatCountForSpeech(resources, MAX_JAR_COUNT))
             }
         }
     }
@@ -153,32 +159,17 @@ fun CountingJarGameletScreen(
         state = dumpJar(state)
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         audio.playEffect(SoundEffect.CLEAR_PAGE)
-        audio.speakPrompt(resources.getString(R.string.countingjar_dump_announcement))
     }
 
     val handleSelectTheme by rememberUpdatedState<(JarItemTheme) -> Unit> { theme ->
-        if (state.theme == theme) return@rememberUpdatedState
+        if (state.selectedTheme == theme) return@rememberUpdatedState
         state = selectJarTheme(state, theme)
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         audio.playEffect(SoundEffect.POP)
-        val labelRes = when (theme) {
-            JarItemTheme.STARS -> R.string.countingjar_theme_stars
-            JarItemTheme.MARBLES -> R.string.countingjar_theme_marbles
-            JarItemTheme.DUCKS -> R.string.countingjar_theme_ducks
-        }
-        audio.speakPrompt(resources.getString(labelRes))
     }
 
-    LaunchedEffect(Unit) {
-        var lastNanos = 0L
-        while (true) {
-            val nowNanos = withFrameNanos { it }
-            if (lastNanos != 0L) {
-                val dtSec = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                state = stepCountingJar(state, dtSec)
-            }
-            lastNanos = nowNanos
-        }
+    LaunchFrameTicker { dtSec ->
+        state = stepCountingJar(state, dtSec)
     }
 
     val badgeBounce = remember { Animatable(1f) }
@@ -195,16 +186,7 @@ fun CountingJarGameletScreen(
         }
     }
 
-    val dumpTiltDeg by animateFloatAsState(
-        targetValue = if (state.phase == JarPhase.DUMPING) 28f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "jarDumpTilt",
-    )
-
-    val itemNoun = when (state.theme) {
+    val itemNoun = when (state.selectedTheme) {
         JarItemTheme.STARS -> stringResource(R.string.countingjar_item_star)
         JarItemTheme.MARBLES -> stringResource(R.string.countingjar_item_marble)
         JarItemTheme.DUCKS -> stringResource(R.string.countingjar_item_duck)
@@ -224,7 +206,7 @@ fun CountingJarGameletScreen(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left zone: giant bouncy numeric badge + 10-dot ten-frame strip
+        // Left zone: giant bouncy numeric badge + 10-dot ten-frame matching each item's mix
         Column(
             modifier = Modifier
                 .width(204.dp)
@@ -256,7 +238,7 @@ fun CountingJarGameletScreen(
                 }
             }
 
-            // Mini 2x5 ten-frame reinforcing 1-to-1 correspondence
+            // Mini 2x5 ten-frame reinforcing 1-to-1 correspondence and mixed colors
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = WarmSandSurface,
@@ -270,14 +252,10 @@ fun CountingJarGameletScreen(
                     for (row in 0 until 2) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (col in 0 until 5) {
-                                val dotNumber = row * 5 + col + 1
-                                val filled = dotNumber <= state.count
-                                val dotColor = if (filled) {
-                                    if (state.theme == JarItemTheme.DUCKS) ToySun
-                                    else ItemPalette[(dotNumber - 1) % ItemPalette.size]
-                                } else {
-                                    SoftBorder.copy(alpha = 0.65f)
-                                }
+                                val itemIdx = row * 5 + col
+                                val item = if (state.phase == JarPhase.FILLING) state.items.getOrNull(itemIdx) else null
+                                val filled = item != null
+                                val dotColor = if (filled) itemDotColor(item) else SoftBorder.copy(alpha = 0.65f)
                                 Surface(
                                     shape = CircleShape,
                                     color = dotColor,
@@ -294,94 +272,94 @@ fun CountingJarGameletScreen(
             }
         }
 
-        // Center hero: huge clear rounded jar & drop zone
+        // Center hero: clear rounded jar & physical drop zone (tap X to aim!)
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .onSizeChanged { dropZoneSize = it }
                 .testTag("countingjar_drop_zone")
                 .semantics {
                     contentDescription = dropZoneDescription
                     role = Role.Button
+                    onClick(label = dropZoneDescription) {
+                        handleDropAt(null)
+                        true
+                    }
                 }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    role = Role.Button,
-                    onClick = { handleDrop() },
-                ),
+                .pointerInput(Unit) {
+                    detectTapGestures { offset ->
+                        val w = dropZoneSize.width.toFloat().coerceAtLeast(1f)
+                        val h = dropZoneSize.height.toFloat().coerceAtLeast(1f)
+                        val jarW = min(w * 0.72f, (h * 0.78f) / JAR_ASPECT_RATIO)
+                        val jarLeft = (w - jarW) / 2f
+                        val xFrac = ((offset.x - jarLeft) / jarW).coerceIn(0f, 1f)
+                        handleDropAt(xFrac)
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val jarW = min(size.width * 0.72f, size.height * 0.76f)
-                val jarH = size.height * 0.78f
+                val jarW = min(size.width * 0.72f, (size.height * 0.78f) / JAR_ASPECT_RATIO)
+                val jarH = jarW * JAR_ASPECT_RATIO
                 val jarLeft = (size.width - jarW) / 2f
                 val jarTop = size.height * 0.16f
-                val pivot = Offset(jarLeft + jarW / 2f, jarTop + jarH * 0.58f)
+                val pivot = Offset(jarLeft + jarW / 2f, jarTop + jarH * 0.52f)
                 val outline = Stroke(
-                    width = (jarW * 0.022f).coerceIn(4f, 8f),
+                    width = (jarW * 0.024f).coerceIn(4f, 8f),
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round,
                 )
 
-                rotate(degrees = dumpTiltDeg, pivot = pivot) {
-                    val bodyRadius = CornerRadius(jarW * 0.16f, jarW * 0.16f)
+                rotate(degrees = state.tiltDeg, pivot = pivot) {
+                    val bodyRadius = CornerRadius(jarW * 0.14f, jarW * 0.14f)
 
-                    // Glass jar interior backdrop (gentle pond tint for ducks!)
-                    val glassFill = if (state.theme == JarItemTheme.DUCKS) {
-                        ToySkySoft.copy(alpha = 0.85f)
-                    } else {
-                        PaperWhite.copy(alpha = 0.76f)
-                    }
+                    // Consistent sparkling glass interior so mixed Stars, Marbles & Ducks pop
                     drawRoundRect(
-                        color = glassFill,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                PaperWhite.copy(alpha = 0.88f),
+                                ToySkySoft.copy(alpha = 0.55f),
+                            ),
+                            startY = jarTop,
+                            endY = jarTop + jarH,
+                        ),
                         topLeft = Offset(jarLeft, jarTop),
                         size = Size(jarW, jarH),
                         cornerRadius = bodyRadius,
                     )
 
-                    // Calm water wave line near top inside duck pond jar
-                    if (state.theme == JarItemTheme.DUCKS) {
-                        drawRoundRect(
-                            color = ToySky.copy(alpha = 0.20f),
-                            topLeft = Offset(jarLeft + 6f, jarTop + jarH * 0.50f),
-                            size = Size(jarW - 12f, jarH * 0.48f),
-                            cornerRadius = bodyRadius,
+                    // Subtle "next up" floating preview peeking above mouth when jar has room
+                    if (!state.isFull && state.phase == JarPhase.FILLING) {
+                        val previewR = jarW * JAR_ITEM_RADIUS_FRAC * 0.78f
+                        drawJarItemGraphic(
+                            kind = state.selectedTheme,
+                            cx = jarLeft + jarW * 0.5f,
+                            cy = jarTop - previewR * 1.45f,
+                            radius = previewR,
+                            fill = ItemPalette[state.items.size % ItemPalette.size],
                         )
                     }
 
-                    // Render items inside jar (or tumbling out during DUMPING)
-                    val itemRadius = jarW * 0.092f
+                    // Render each physical item with its own preserved kind
                     state.items.forEach { item ->
-                        val ix = jarLeft + (item.slotXFrac + item.dumpXFrac) * jarW
-                        val iy = jarTop + (item.yFrac + item.dumpYFrac) * jarH
-                        val rot = if (state.phase == JarPhase.DUMPING) item.dumpRotDeg else item.rotationDeg
-                        rotate(degrees = rot, pivot = Offset(ix, iy)) {
-                            when (state.theme) {
-                                JarItemTheme.STARS -> drawJarStar(
-                                    cx = ix,
-                                    cy = iy,
-                                    radius = itemRadius * 1.12f,
-                                    fill = ItemPalette[item.colorIndex % ItemPalette.size],
-                                )
-                                JarItemTheme.MARBLES -> drawJarMarble(
-                                    cx = ix,
-                                    cy = iy,
-                                    radius = itemRadius * 0.96f,
-                                    fill = ItemPalette[item.colorIndex % ItemPalette.size],
-                                )
-                                JarItemTheme.DUCKS -> drawJarDuck(
-                                    cx = ix,
-                                    cy = iy,
-                                    radius = itemRadius * 1.08f,
-                                )
-                            }
+                        val ix = jarLeft + item.xFrac * jarW
+                        val iy = jarTop + item.yFrac * jarH
+                        val itemRadius = jarW * item.radiusFrac
+                        rotate(degrees = item.rotationDeg, pivot = Offset(ix, iy)) {
+                            drawJarItemGraphic(
+                                kind = item.kind,
+                                cx = ix,
+                                cy = iy,
+                                radius = itemRadius,
+                                fill = ItemPalette[item.colorIndex % ItemPalette.size],
+                            )
                         }
                     }
 
                     // Glass rim outline + glossy reflection strips
                     drawRoundRect(
-                        color = ToySkyDeep.copy(alpha = 0.60f),
+                        color = ToySkyDeep.copy(alpha = 0.65f),
                         topLeft = Offset(jarLeft, jarTop),
                         size = Size(jarW, jarH),
                         cornerRadius = bodyRadius,
@@ -399,13 +377,13 @@ fun CountingJarGameletScreen(
                         center = Offset(jarLeft + jarW * 0.088f, jarTop + jarH * 0.09f),
                     )
 
-                    // Chunky wooden/cork rim collar around jar mouth
-                    val rimW = jarW * 0.78f
-                    val rimH = jarH * 0.095f
+                    // Open cork/wood collar around jar mouth (leaving center visually open)
+                    val rimW = jarW * 0.86f
+                    val rimH = jarH * 0.082f
                     val rimLeft = jarLeft + (jarW - rimW) / 2f
-                    val rimTop = jarTop - rimH * 0.45f
+                    val rimTop = jarTop - rimH * 0.42f
                     val rimCorner = CornerRadius(rimH * 0.42f, rimH * 0.42f)
-                    drawRoundRect(ToyBrownDeep, Offset(rimLeft, rimTop + 6f), Size(rimW, rimH), rimCorner)
+                    drawRoundRect(ToyBrownDeep, Offset(rimLeft, rimTop + 5f), Size(rimW, rimH), rimCorner)
                     drawRoundRect(ToyBrown, Offset(rimLeft, rimTop), Size(rimW, rimH), rimCorner)
                     drawRoundRect(
                         color = InkNavy.copy(alpha = 0.65f),
@@ -423,7 +401,7 @@ fun CountingJarGameletScreen(
             )
         }
 
-        // Right zone: theme switcher pills + Dump! button
+        // Right zone: mix-and-match item pickers + Dump! button
         Column(
             modifier = Modifier
                 .width(210.dp)
@@ -434,21 +412,21 @@ fun CountingJarGameletScreen(
             ThemePillButton(
                 text = stringResource(R.string.countingjar_theme_stars),
                 icon = Icons.Rounded.AutoAwesome,
-                selected = state.theme == JarItemTheme.STARS,
+                selected = state.selectedTheme == JarItemTheme.STARS,
                 onClick = { handleSelectTheme(JarItemTheme.STARS) },
                 testTag = "countingjar_theme_stars",
             )
             ThemePillButton(
                 text = stringResource(R.string.countingjar_theme_marbles),
                 icon = Icons.Rounded.Circle,
-                selected = state.theme == JarItemTheme.MARBLES,
+                selected = state.selectedTheme == JarItemTheme.MARBLES,
                 onClick = { handleSelectTheme(JarItemTheme.MARBLES) },
                 testTag = "countingjar_theme_marbles",
             )
             ThemePillButton(
                 text = stringResource(R.string.countingjar_theme_ducks),
                 icon = Icons.Rounded.WaterDrop,
-                selected = state.theme == JarItemTheme.DUCKS,
+                selected = state.selectedTheme == JarItemTheme.DUCKS,
                 onClick = { handleSelectTheme(JarItemTheme.DUCKS) },
                 testTag = "countingjar_theme_ducks",
             )
@@ -467,6 +445,34 @@ fun CountingJarGameletScreen(
                     .alpha(if (state.count > 0 || state.isFull) 1f else 0.55f),
             )
         }
+    }
+}
+
+private fun DrawScope.drawJarItemGraphic(
+    kind: JarItemTheme,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    fill: Color,
+) {
+    when (kind) {
+        JarItemTheme.STARS -> drawJarStar(
+            cx = cx,
+            cy = cy,
+            radius = radius * 1.04f,
+            fill = fill,
+        )
+        JarItemTheme.MARBLES -> drawJarMarble(
+            cx = cx,
+            cy = cy,
+            radius = radius * 0.96f,
+            fill = fill,
+        )
+        JarItemTheme.DUCKS -> drawJarDuck(
+            cx = cx,
+            cy = cy,
+            radius = radius * 0.98f,
+        )
     }
 }
 
@@ -563,7 +569,6 @@ private fun DrawScope.drawJarDuck(
         cap = StrokeCap.Round,
         join = StrokeJoin.Round,
     )
-    // Plump yellow body
     drawOval(
         color = ToySun,
         topLeft = Offset(cx - radius * 0.88f, cy - radius * 0.05f),
@@ -575,11 +580,9 @@ private fun DrawScope.drawJarDuck(
         size = Size(radius * 1.72f, radius * 0.92f),
         style = outline,
     )
-    // Cute round head
     val headCenter = Offset(cx - radius * 0.22f, cy - radius * 0.28f)
     drawCircle(ToySun, radius * 0.52f, headCenter)
     drawCircle(InkNavy, radius * 0.52f, headCenter, style = outline)
-    // Orange bill
     val bill = Path().apply {
         moveTo(headCenter.x - radius * 0.42f, headCenter.y - radius * 0.06f)
         lineTo(headCenter.x - radius * 0.86f, headCenter.y + radius * 0.08f)
@@ -588,7 +591,6 @@ private fun DrawScope.drawJarDuck(
     }
     drawPath(bill, ToyOrange)
     drawPath(bill, InkNavy, style = outline)
-    // Wing arc
     drawArc(
         color = ToyOrange.copy(alpha = 0.72f),
         startAngle = 15f,
@@ -598,7 +600,6 @@ private fun DrawScope.drawJarDuck(
         size = Size(radius * 0.78f, radius * 0.42f),
         style = Stroke(width = (radius * 0.12f).coerceAtLeast(2.5f), cap = StrokeCap.Round),
     )
-    // Cute eye
     drawCircle(InkNavy, radius * 0.11f, Offset(headCenter.x - radius * 0.14f, headCenter.y - radius * 0.08f))
     drawCircle(PaperWhite, radius * 0.04f, Offset(headCenter.x - radius * 0.18f, headCenter.y - radius * 0.12f))
 }
@@ -621,7 +622,6 @@ fun CountingJarBadgeIllustration(modifier: Modifier = Modifier) {
             join = StrokeJoin.Round,
         )
 
-        // Clear jar fill
         drawRoundRect(
             color = ToySkySoft,
             topLeft = Offset(jarLeft, jarTop),
@@ -629,12 +629,10 @@ fun CountingJarBadgeIllustration(modifier: Modifier = Modifier) {
             cornerRadius = CornerRadius(u * 0.28f),
         )
 
-        // Three bright stars inside
         drawJarStar(cx - u * 0.30f, jarTop + jarH * 0.68f, u * 0.28f, ToySun)
         drawJarStar(cx + u * 0.30f, jarTop + jarH * 0.66f, u * 0.27f, ToyCoral)
-        drawJarStar(cx, jarTop + jarH * 0.36f, u * 0.29f, ToySun)
+        drawJarMarble(cx, jarTop + jarH * 0.36f, u * 0.24f, ToyTeal)
 
-        // Jar outline + highlight
         drawRoundRect(
             color = InkNavy,
             topLeft = Offset(jarLeft, jarTop),
@@ -649,7 +647,6 @@ fun CountingJarBadgeIllustration(modifier: Modifier = Modifier) {
             cornerRadius = CornerRadius(u * 0.05f),
         )
 
-        // Cork/wood collar rim
         val rimW = jarW * 0.80f
         val rimH = u * 0.28f
         drawRoundRect(

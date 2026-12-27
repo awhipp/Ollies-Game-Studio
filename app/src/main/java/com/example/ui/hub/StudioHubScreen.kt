@@ -99,16 +99,16 @@ fun StudioHubScreen(
         ) {
             StudioHubHeader(onOpenSettings = onOpenSettings)
 
-            // Expandable 2-column horizontal tablet grid: fits 4 gamelets comfortably
-            // on one screen and smoothly scrolls as more gamelets are registered.
+            // Symmetrical 3-column landscape tablet grid: displays all 9 gamelets
+            // cleanly in 3x3 rows without an orphan card or scrolling on 1280x800.
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                columns = GridCells.Fixed(3),
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .testTag("gamelet_hub_grid"),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(bottom = 8.dp),
             ) {
                 items(
@@ -203,26 +203,26 @@ private fun GameletHubCard(
         testTag = "gamelet_card_${gamelet.id}",
         modifier = Modifier
             .fillMaxWidth()
-            .height(186.dp),
+            .height(176.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // Illustrated emblem container
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = PaperWhite.copy(alpha = 0.94f),
                 border = BorderStroke(2.5.dp, Color.White),
-                modifier = Modifier.size(124.dp),
+                modifier = Modifier.size(104.dp),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(10.dp),
+                        .padding(8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     gamelet.badgeContent(Modifier.fillMaxSize())
@@ -238,7 +238,7 @@ private fun GameletHubCard(
             ) {
                 Text(
                     text = stringResource(gamelet.titleRes),
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = gamelet.contentColor,
                     maxLines = 2,
@@ -246,8 +246,8 @@ private fun GameletHubCard(
                 )
                 Text(
                     text = stringResource(gamelet.subtitleRes),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = gamelet.contentColor.copy(alpha = 0.90f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = gamelet.contentColor.copy(alpha = 0.92f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 6.dp),

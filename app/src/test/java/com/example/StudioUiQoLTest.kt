@@ -11,12 +11,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
-import androidx.compose.ui.unit.DpRect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.audio.SoundEffect
-import com.example.audio.StudioAudioEngine
-import com.example.audio.TtsBackend
-import com.example.gamelets.GameletAudioCallbacks
 import com.example.gamelets.coloring.ColoringGameletScreen
 import com.example.ui.OlliesStudioApp
 import com.example.ui.StudioViewModel
@@ -36,32 +32,10 @@ class StudioUiQoLTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private class NoOpTtsBackend : TtsBackend {
-        override fun configureDefaults() = Unit
-        override fun setSpeechRate(speechRate: Float) = Unit
-        override fun setPitch(pitch: Float) = Unit
-        override fun speak(text: String, utteranceId: String) = Unit
-        override fun stop() = Unit
-        override fun shutdown() = Unit
-    }
-
-    private fun createTestAudioEngine(effects: MutableList<SoundEffect> = mutableListOf()): StudioAudioEngine =
-        StudioAudioEngine(
-            onPlayMarimba = {},
-            onPlayEffect = { effects += it },
-            onReleaseSynth = {},
-            ttsFactory = { onReady ->
-                onReady()
-                NoOpTtsBackend()
-            },
-        )
-
-    private fun DpRect.overlaps(other: DpRect): Boolean =
-        left < other.right && right > other.left && top < other.bottom && bottom > other.top
-
     @Test
-    fun hub_hasNoPlayAndLock_opensUnlocked_andSettingsCyclesVoiceMode() {
-        val audioEngine = createTestAudioEngine()
+    fun hub_hasNoPlayAndLock_opensSilentlyUnlocked_andSettingsCyclesVoiceMode() {
+        val backend = NoOpTtsBackend()
+        val audioEngine = createTestAudioEngine(backend = backend)
         val viewModel = StudioViewModel()
 
         composeTestRule.setContent {
@@ -74,7 +48,6 @@ class StudioUiQoLTest {
             }
         }
 
-        // Play & Lock button removed
         composeTestRule.onNodeWithTag("gamelet_play_lock_coloring").assertDoesNotExist()
         composeTestRule.onNodeWithTag("hub_toggle_sounds_button").assertDoesNotExist()
 
@@ -96,19 +69,23 @@ class StudioUiQoLTest {
         composeTestRule.onNodeWithTag("settings_close_button").performClick()
         composeTestRule.onNodeWithTag("studio_settings_dialog").assertDoesNotExist()
 
-        // Tapping a gamelet card always opens unlocked
+        backend.spoken.clear()
+        // Tapping a gamelet card opens unlocked without announcing its title
         composeTestRule.onNodeWithTag("gamelet_card_coloring").performClick()
         composeTestRule.onNodeWithTag("stage_lock_for_ollie_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("stage_settings_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
         assertFalse(viewModel.uiState.value.isLocked)
+        assertTrue("Expected zero title speech on open, got: ${backend.spoken}", backend.spoken.isEmpty())
 
         audioEngine.release()
     }
 
     @Test
-    fun stage_requires3sHoldToLockAndUnlock_hidesSettingsWhenLocked_andNeverOverlapsOrShiftsCanvas() {
-        val audioEngine = createTestAudioEngine()
+    fun stage_requires3sHoldToLockAndUnlock_hidesSettingsWhenLocked_usesChimesOnly_andNeverShiftsCanvas() {
+        val backend = NoOpTtsBackend()
+        val effects = mutableListOf<SoundEffect>()
+        val audioEngine = createTestAudioEngine(backend = backend, effects = effects)
         val viewModel = StudioViewModel()
         viewModel.openGamelet("coloring")
 
@@ -138,26 +115,24 @@ class StudioUiQoLTest {
         composeTestRule.mainClock.advanceTimeBy(300L)
         assertFalse(viewModel.uiState.value.isLocked)
 
-        // Continuous 3s+ hold locks the stage
+        // Continuous 3s+ hold locks the stage with LOCK chime and zero speech
         composeTestRule.onNodeWithTag("stage_lock_for_ollie_button").performTouchInput { down(center) }
         composeTestRule.mainClock.advanceTimeBy(3200L)
         composeTestRule.onNodeWithTag("stage_lock_for_ollie_button").performTouchInput { up() }
         composeTestRule.mainClock.advanceTimeBy(500L)
 
         assertTrue(viewModel.uiState.value.isLocked)
+        assertTrue(effects.contains(SoundEffect.LOCK))
+        assertTrue(backend.spoken.isEmpty())
         composeTestRule.onNodeWithTag("stage_settings_button").assertDoesNotExist()
         composeTestRule.onNodeWithTag("stage_back_to_studio_button").assertDoesNotExist()
         composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertIsDisplayed()
 
-        // Unlock button never overlaps Small brush, and canvas height/top do not jump
         val unlockBounds = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
         val smallBrushBounds = composeTestRule.onNodeWithTag("coloring_brush_small").getUnclippedBoundsInRoot()
         val lockedCanvasBounds = composeTestRule.onNodeWithTag("coloring_canvas").getUnclippedBoundsInRoot()
 
-        assertFalse(
-            "Expected HoldToUnlockButton ($unlockBounds) not to overlap Small brush ($smallBrushBounds)",
-            unlockBounds.overlaps(smallBrushBounds),
-        )
+        assertFalse(unlockBounds.overlaps(smallBrushBounds))
         assertEquals(unlockedCanvasBounds.top, lockedCanvasBounds.top)
         assertEquals(unlockedCanvasBounds.bottom, lockedCanvasBounds.bottom)
 
@@ -168,12 +143,14 @@ class StudioUiQoLTest {
         composeTestRule.mainClock.advanceTimeBy(300L)
         assertTrue(viewModel.uiState.value.isLocked)
 
-        // Continuous 3s+ hold unlocks
+        // Continuous 3s+ hold unlocks with UNLOCK chime and zero speech
         composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").performTouchInput { down(center) }
         composeTestRule.mainClock.advanceTimeBy(3200L)
         composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").performTouchInput { up() }
         composeTestRule.mainClock.advanceTimeBy(500L)
         assertFalse(viewModel.uiState.value.isLocked)
+        assertTrue(effects.contains(SoundEffect.UNLOCK))
+        assertTrue(backend.spoken.isEmpty())
         composeTestRule.onNodeWithTag("stage_settings_button").assertIsDisplayed()
 
         audioEngine.release()
@@ -209,30 +186,15 @@ class StudioUiQoLTest {
 
             val unlockBounds = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
             val cardBounds = composeTestRule.onNodeWithTag(cardTag).getUnclippedBoundsInRoot()
-            assertFalse(
-                "Expected HoldToUnlockButton ($unlockBounds) not to overlap $cardTag ($cardBounds)",
-                unlockBounds.overlaps(cardBounds),
-            )
+            assertFalse(unlockBounds.overlaps(cardBounds))
         }
 
         audioEngine.release()
     }
 
     @Test
-    fun coloringStudio_defaultsToSmallBrush_andClearsWithSingleTap() {
-        val effects = mutableListOf<SoundEffect>()
-        val prompts = mutableListOf<String>()
-        val fakeAudio = object : GameletAudioCallbacks {
-            override fun speakItem(text: String, noteIndex: Int) = Unit
-            override fun speakPrompt(text: String) {
-                prompts += text
-            }
-            override fun playEffect(effect: SoundEffect) {
-                effects += effect
-            }
-            override fun playNote(noteIndex: Int) = Unit
-            override fun speakAnimal(animalId: String, text: String, noteIndex: Int) = Unit
-        }
+    fun coloringStudio_defaultsToSmallBrush_andEraserClearBlankHaveNoSpeechChatter() {
+        val fakeAudio = RecordingAudioCallbacks()
 
         composeTestRule.setContent {
             OlliesStudioTheme {
@@ -243,14 +205,24 @@ class StudioUiQoLTest {
         composeTestRule.onNodeWithTag("coloring_brush_small").assertIsSelected()
         composeTestRule.onNodeWithTag("coloring_clear_button").assertContentDescriptionEquals("Clear")
 
+        // Eraser plays a note without speaking "Eraser"
+        composeTestRule.onNodeWithTag("coloring_eraser_button").performClick()
+        assertEquals(listOf(4), fakeAudio.notes)
+        assertTrue(fakeAudio.spokenItems.isEmpty())
+
+        // Blank template plays POP without speaking "Blank"
+        composeTestRule.onNodeWithTag("coloring_template_blank").performClick()
+        assertTrue(fakeAudio.effects.contains(SoundEffect.POP))
+        assertTrue(fakeAudio.spokenItems.isEmpty())
+
         // Draw one stroke so Clear becomes enabled
         composeTestRule.onNodeWithTag("coloring_canvas").performTouchInput {
             swipe(start = center, end = centerRight, durationMillis = 120L)
         }
 
-        // Single tap immediately clears and announces Fresh page
+        // Single tap immediately clears with CLEAR_PAGE effect and zero TTS prompts
         composeTestRule.onNodeWithTag("coloring_clear_button").performClick()
-        assertTrue(effects.contains(SoundEffect.CLEAR_PAGE))
-        assertTrue(prompts.contains("Fresh page"))
+        assertTrue(fakeAudio.effects.contains(SoundEffect.CLEAR_PAGE))
+        assertTrue(fakeAudio.spokenPrompts.isEmpty())
     }
 }

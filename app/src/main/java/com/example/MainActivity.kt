@@ -8,13 +8,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.audio.StudioAudioEngine
 import com.example.ui.OlliesStudioApp
+import com.example.ui.SharedPreferencesStudioStore
+import com.example.ui.StudioViewModel
 import com.example.ui.theme.OlliesStudioTheme
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var audioEngine: StudioAudioEngine
+    private lateinit var preferencesStore: SharedPreferencesStudioStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,15 +32,20 @@ class MainActivity : ComponentActivity() {
                 android.graphics.Color.TRANSPARENT,
             ),
         )
+        preferencesStore = SharedPreferencesStudioStore(applicationContext)
         audioEngine = StudioAudioEngine(applicationContext)
 
         setContent {
             OlliesStudioTheme {
+                val studioViewModel: StudioViewModel = viewModel(
+                    factory = StudioViewModel.factory(preferencesStore),
+                )
                 OlliesStudioApp(
                     audioEngine = audioEngine,
                     onLockedStateChanged = { isLocked ->
                         updateImmersiveMode(isLocked)
                     },
+                    viewModel = studioViewModel,
                 )
             }
         }

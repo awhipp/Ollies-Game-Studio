@@ -1,17 +1,22 @@
 package com.example.gamelets.blocks
 
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
 import kotlin.random.Random
 
-const val MAX_TOWER_BLOCKS: Int = 12
-const val TOPPLE_AUTO_CLEAR_SEC: Float = 1.35f
-const val BLOCK_DROP_SPEED_PER_SEC: Float = 4.2f
-const val BLOCK_TOPPLE_GRAVITY: Float = 11.5f
+const val DROP_CLEARANCE_UNITS: Float = 2.0f
+const val MIN_VISIBLE_TOWER_UNITS: Float = 6.8f
+const val MAX_TOWER_BLOCKS_ON_MAT: Int = MAX_ACTIVE_PHYSICS_BLOCKS
 
 enum class BlockShape {
-    SQUARE,
-    RECTANGLE,
+    PLANK,
+    PILLAR,
+    CUBE,
     ARCH,
-    TRIANGLE_TOPPER,
+    TRIANGLE_ROOF,
+    T_BLOCK,
+    L_BLOCK,
 }
 
 enum class BlockPattern {
@@ -32,273 +37,268 @@ enum class BlockPaletteColor {
     PINK,
 }
 
-enum class TowerPhase {
-    BUILDING,
-    TOPPLING,
-}
-
-enum class AddBlockOutcome {
-    ADDED,
-    REACHED_MAX,
-    ALREADY_FULL,
+/**
+ * Upcoming Tetris-style wooden block waiting at the top rail or in the Next preview.
+ */
+data class PendingBlock(
+    val shape: BlockShape,
+    val pattern: BlockPattern,
+    val color: BlockPaletteColor,
+    val xUnits: Float = 0f,
+    val quarterTurns: Int = 0,
+) {
+    val angleRad: Float
+        get() = ((quarterTurns % 4 + 4) % 4) * (PI.toFloat() / 2f)
 }
 
 /**
- * One chunky wooden block in the stack or tumbling outward during a crash.
- * Width and vertical coordinates are stored in tower units so rendering and
- * physics remain resolution-independent and deterministically testable.
+ * One active rigid-body wooden block in tower-unit coordinates
+ * (`y = 0` is top of wooden playmat, `+Y` points upward, `angleRad` is CCW).
  */
 data class TowerBlock(
     val id: Long,
     val shape: BlockShape,
     val pattern: BlockPattern,
     val color: BlockPaletteColor,
-    val widthUnits: Float,
-    val heightUnits: Float,
-    val xOffsetUnits: Float,
-    val restBottomUnits: Float,
-    val dropProgress: Float = 0f,
-    val tumbleX: Float = 0f,
-    val tumbleY: Float = 0f,
-    val tumbleAngleDeg: Float = 0f,
+    val x: Float,
+    val y: Float,
+    val angleRad: Float = 0f,
     val vx: Float = 0f,
     val vy: Float = 0f,
-    val angularVelDeg: Float = 0f,
+    val angularVelRad: Float = 0f,
+    val isSleeping: Boolean = false,
+    val sleepTimerSec: Float = 0f,
 )
 
 data class BlockTowerState(
     val blocks: List<TowerBlock> = emptyList(),
-    val phase: TowerPhase = TowerPhase.BUILDING,
+    val pendingBlock: PendingBlock,
+    val nextBlock: PendingBlock,
     val nextId: Long = 1L,
-    val maxHeight: Int = MAX_TOWER_BLOCKS,
-    val swayPhaseSec: Float = 0f,
-    val celebrationTrigger: Int = 0,
+    val accumulatorSec: Float = 0f,
+    val dropCount: Int = 0,
     val crashTrigger: Int = 0,
-    val toppleElapsedSec: Float = 0f,
+    val celebrationTrigger: Int = 0,
+    val lastImpactSpeed: Float = 0f,
 ) {
+    /**
+     * Number of active blocks currently sitting on or above the playmat.
+     */
     val count: Int
-        get() = if (phase == TowerPhase.TOPPLING) 0 else blocks.size
-
-    val isFull: Boolean
-        get() = phase == TowerPhase.BUILDING && blocks.size >= maxHeight
+        get() = blocks.count { abs(it.x) <= FLOOR_COLLISION_HALF_WIDTH && it.y >= -0.5f }
 
     val towerHeightUnits: Float
-        get() = blocks.sumOf { it.heightUnits.toDouble() }.toFloat()
+        get() = highestBlockTopUnits(blocks)
+
+    val pendingDropCenterY: Float
+        get() {
+            val minLocalY = rotatedShapeMinY(pendingBlock.shape, pendingBlock.quarterTurns)
+            val baseHeight = max(towerHeightUnits + DROP_CLEARANCE_UNITS, MIN_VISIBLE_TOWER_UNITS - 1.7f)
+            return baseHeight - minLocalY
+        }
+
+    val topVisibleUnits: Float
+        get() {
+            val maxLocalY = rotatedShapeMaxY(pendingBlock.shape, pendingBlock.quarterTurns)
+            return max(MIN_VISIBLE_TOWER_UNITS, pendingDropCenterY + maxLocalY + 0.65f)
+        }
 }
 
-data class AddBlockResult(
+data class DropBlockResult(
     val nextState: BlockTowerState,
-    val outcome: AddBlockOutcome,
-    val newCount: Int,
+    val droppedCount: Int,
 )
 
-fun createInitialBlockTowerState(maxHeight: Int = MAX_TOWER_BLOCKS): BlockTowerState =
-    BlockTowerState(maxHeight = maxHeight.coerceAtLeast(1))
-
-/**
- * Stacks the next chunky wooden block onto the tower. If blocks are currently
- * tumbling from a crash, clears them immediately so toddlers can restack with
- * zero wait. Automatically crowns the final block with a triangle topper.
- */
-fun addBlock(
-    state: BlockTowerState,
-    random: Random = Random.Default,
-): AddBlockResult {
-    val baseState = if (state.phase == TowerPhase.TOPPLING) {
-        state.copy(
-            blocks = emptyList(),
-            phase = TowerPhase.BUILDING,
-            toppleElapsedSec = 0f,
-        )
-    } else {
-        state
-    }
-
-    if (baseState.blocks.size >= baseState.maxHeight) {
-        return AddBlockResult(
-            nextState = baseState.copy(celebrationTrigger = baseState.celebrationTrigger + 1),
-            outcome = AddBlockOutcome.ALREADY_FULL,
-            newCount = baseState.blocks.size,
-        )
-    }
-
-    val index = baseState.blocks.size
-    val isTopper = index == baseState.maxHeight - 1
-    val shape = when {
-        isTopper -> BlockShape.TRIANGLE_TOPPER
-        index == 0 -> BlockShape.RECTANGLE
-        else -> {
-            val pool = listOf(BlockShape.SQUARE, BlockShape.RECTANGLE, BlockShape.ARCH)
-            pool[index % pool.size]
-        }
-    }
-
+private fun pickRandomBlock(
+    avoidColor: BlockPaletteColor?,
+    random: Random,
+): PendingBlock {
+    val shapes = BlockShape.entries
+    val shape = shapes[random.nextInt(shapes.size)]
     val patterns = BlockPattern.entries
-    val pattern = if (isTopper || shape == BlockShape.ARCH) {
-        BlockPattern.PLAIN
-    } else {
-        patterns[(index + random.nextInt(patterns.size)) % patterns.size]
+    val pattern = when (shape) {
+        BlockShape.TRIANGLE_ROOF, BlockShape.ARCH, BlockShape.T_BLOCK, BlockShape.L_BLOCK -> BlockPattern.PLAIN
+        else -> patterns[random.nextInt(patterns.size)]
     }
-
-    val lastColor = baseState.blocks.lastOrNull()?.color
-    val availableColors = BlockPaletteColor.entries.filter { it != lastColor }
-    val color = availableColors[random.nextInt(availableColors.size)]
-
-    val widthUnits = when (shape) {
-        BlockShape.RECTANGLE -> 2.15f
-        BlockShape.SQUARE -> 1.55f
-        BlockShape.ARCH -> 1.85f
-        BlockShape.TRIANGLE_TOPPER -> 1.95f
-    }
-    val heightUnits = when (shape) {
-        BlockShape.RECTANGLE -> 0.88f
-        BlockShape.SQUARE -> 1.00f
-        BlockShape.ARCH -> 0.94f
-        BlockShape.TRIANGLE_TOPPER -> 0.98f
-    }
-    val maxJitter = if (index == 0) 0f else 0.14f
-    val xOffset = if (maxJitter == 0f) 0f else (random.nextFloat() * 2f - 1f) * maxJitter
-    val restBottom = baseState.towerHeightUnits
-
-    val block = TowerBlock(
-        id = baseState.nextId,
+    val colors = BlockPaletteColor.entries.filter { it != avoidColor }
+    val color = colors[random.nextInt(colors.size)]
+    return PendingBlock(
         shape = shape,
         pattern = pattern,
         color = color,
-        widthUnits = widthUnits,
-        heightUnits = heightUnits,
-        xOffsetUnits = xOffset,
-        restBottomUnits = restBottom,
-        dropProgress = 0f,
+        xUnits = 0f,
+        quarterTurns = 0,
     )
+}
 
-    val updatedBlocks = baseState.blocks + block
-    val reachedMax = updatedBlocks.size >= baseState.maxHeight
-    val nextState = baseState.copy(
-        blocks = updatedBlocks,
-        phase = TowerPhase.BUILDING,
-        nextId = baseState.nextId + 1,
-        celebrationTrigger = if (reachedMax) {
-            baseState.celebrationTrigger + 1
-        } else {
-            baseState.celebrationTrigger
-        },
+fun createInitialBlockTowerState(random: Random = Random.Default): BlockTowerState {
+    val first = PendingBlock(
+        shape = BlockShape.PLANK,
+        pattern = BlockPattern.DOTS,
+        color = BlockPaletteColor.ORANGE,
+        xUnits = 0f,
+        quarterTurns = 0,
     )
-    return AddBlockResult(
-        nextState = nextState,
-        outcome = if (reachedMax) AddBlockOutcome.REACHED_MAX else AddBlockOutcome.ADDED,
-        newCount = updatedBlocks.size,
+    val next = pickRandomBlock(avoidColor = first.color, random = random)
+    return BlockTowerState(
+        blocks = emptyList(),
+        pendingBlock = first,
+        nextBlock = next,
+    )
+}
+
+fun clampPendingX(shape: BlockShape, quarterTurns: Int, desiredX: Float): Float {
+    val halfW = rotatedShapeExtents(shape, quarterTurns).x
+    val maxCenterX = (PLAYMAT_HALF_WIDTH - halfW).coerceAtLeast(0f)
+    return desiredX.coerceIn(-maxCenterX, maxCenterX)
+}
+
+fun movePendingBlock(state: BlockTowerState, xUnits: Float): BlockTowerState {
+    val clamped = clampPendingX(state.pendingBlock.shape, state.pendingBlock.quarterTurns, xUnits)
+    if (clamped == state.pendingBlock.xUnits) return state
+    return state.copy(pendingBlock = state.pendingBlock.copy(xUnits = clamped))
+}
+
+fun rotatePendingBlock(state: BlockTowerState): BlockTowerState {
+    val nextTurns = (state.pendingBlock.quarterTurns + 1) % 4
+    val clampedX = clampPendingX(state.pendingBlock.shape, nextTurns, state.pendingBlock.xUnits)
+    return state.copy(
+        pendingBlock = state.pendingBlock.copy(
+            quarterTurns = nextTurns,
+            xUnits = clampedX,
+        ),
     )
 }
 
 /**
- * Tumbles the tower outward/downward with joyful kinematics. Passing a non-zero
- * [direction] (-1f left, +1f right) biases the crash toward a toddler's swipe.
+ * Releases the hovering Tetris-style block straight down into the physics world
+ * and promotes [BlockTowerState.nextBlock] immediately with zero wait.
+ */
+fun dropPendingBlock(
+    state: BlockTowerState,
+    random: Random = Random.Default,
+): DropBlockResult {
+    val p = state.pendingBlock
+    val spawnY = state.pendingDropCenterY
+    val spawned = TowerBlock(
+        id = state.nextId,
+        shape = p.shape,
+        pattern = p.pattern,
+        color = p.color,
+        x = clampPendingX(p.shape, p.quarterTurns, p.xUnits),
+        y = spawnY,
+        angleRad = p.angleRad,
+        vy = -1.6f,
+    )
+    // Trim oldest settled block only if active count exceeds generous memory cap
+    val trimmedExisting = if (state.blocks.size >= MAX_ACTIVE_PHYSICS_BLOCKS) {
+        state.blocks.drop(1)
+    } else {
+        state.blocks
+    }
+    val updatedBlocks = trimmedExisting + spawned
+    val nextPending = state.nextBlock.copy(
+        xUnits = clampPendingX(state.nextBlock.shape, 0, p.xUnits),
+        quarterTurns = 0,
+    )
+    val upcoming = pickRandomBlock(avoidColor = nextPending.color, random = random)
+    val nextDrops = state.dropCount + 1
+    val celebrate = if (nextDrops % 5 == 0) state.celebrationTrigger + 1 else state.celebrationTrigger
+    val nextState = state.copy(
+        blocks = updatedBlocks,
+        pendingBlock = nextPending,
+        nextBlock = upcoming,
+        nextId = state.nextId + 1,
+        dropCount = nextDrops,
+        celebrationTrigger = celebrate,
+    )
+    return DropBlockResult(
+        nextState = nextState,
+        droppedCount = updatedBlocks.size,
+    )
+}
+
+/**
+ * Applies a real physics impulse across stacked blocks so they tumble, bounce,
+ * and roll across the playmat. Passing a non-zero [direction] (-1 left, +1 right)
+ * biases the push toward a toddler's swipe; [swipeYUnits] focuses the knock
+ * height when swiping across the middle of the tower.
  */
 fun crashTower(
     state: BlockTowerState,
     direction: Float = 0f,
+    swipeYUnits: Float? = null,
     random: Random = Random.Default,
 ): BlockTowerState {
-    if (state.blocks.isEmpty() || state.phase == TowerPhase.TOPPLING) {
-        return state
-    }
+    if (state.blocks.isEmpty()) return state
 
     val bias = direction.coerceIn(-1f, 1f)
-    val tumbled = state.blocks.mapIndexed { index, block ->
+    val pushed = state.blocks.mapIndexed { index, block ->
         val altSign = if (index % 2 == 0) 1f else -1f
-        val heightFactor = 0.7f + (index.toFloat() / state.blocks.size.coerceAtLeast(1)) * 1.1f
-        val vx = if (bias != 0f) {
-            bias * (2.6f + random.nextFloat() * 2.4f) * heightFactor + altSign * 0.45f
+        val proximity = if (swipeYUnits != null) {
+            (1.15f - abs(block.y - swipeYUnits) * 0.22f).coerceIn(0.45f, 1.35f)
         } else {
-            altSign * (1.8f + random.nextFloat() * 2.2f) * heightFactor
+            0.75f + (block.y.coerceAtLeast(0f) / 6.0f).coerceAtMost(0.95f)
         }
-        val vy = -(1.8f + random.nextFloat() * 2.1f) * heightFactor
-        val spin = (if (vx >= 0f) 1f else -1f) * (120f + random.nextFloat() * 190f)
+        val vx = if (bias != 0f) {
+            bias * (5.2f + random.nextFloat() * 3.8f) * proximity
+        } else {
+            altSign * (3.6f + random.nextFloat() * 3.4f) * proximity
+        }
+        val vy = (2.2f + random.nextFloat() * 3.0f) * proximity
+        val spin = (if (vx >= 0f) -1f else 1f) * (2.6f + random.nextFloat() * 3.8f)
         block.copy(
-            dropProgress = 1f,
-            tumbleX = block.xOffsetUnits,
-            tumbleY = 0f,
-            tumbleAngleDeg = 0f,
-            vx = vx,
-            vy = vy,
-            angularVelDeg = spin,
+            vx = block.vx + vx,
+            vy = block.vy + vy,
+            angularVelRad = block.angularVelRad + spin,
+            isSleeping = false,
+            sleepTimerSec = 0f,
         )
     }
 
     return state.copy(
-        blocks = tumbled,
-        phase = TowerPhase.TOPPLING,
+        blocks = pushed,
         crashTrigger = state.crashTrigger + 1,
-        toppleElapsedSec = 0f,
     )
 }
 
 /**
- * Advances tower sway, block drop animations, and tumbling physics.
- * Automatically clears debris after [TOPPLE_AUTO_CLEAR_SEC] so the play mat is
- * immediately ready again.
+ * Advances the fixed-timestep 2D rigid-body simulation (120 Hz substeps).
  */
 fun stepBlockTower(
     state: BlockTowerState,
     dtSec: Float,
 ): BlockTowerState {
     val clampedDt = dtSec.coerceIn(0f, 0.05f)
-    if (clampedDt == 0f) return state
-
-    val nextSwayPhase = state.swayPhaseSec + clampedDt
-    return when (state.phase) {
-        TowerPhase.BUILDING -> {
-            val anyDropping = state.blocks.any { it.dropProgress < 1f }
-            val updated = if (anyDropping) {
-                state.blocks.map { block ->
-                    if (block.dropProgress < 1f) {
-                        block.copy(
-                            dropProgress = (block.dropProgress + BLOCK_DROP_SPEED_PER_SEC * clampedDt)
-                                .coerceAtMost(1f),
-                        )
-                    } else {
-                        block
-                    }
-                }
-            } else {
-                state.blocks
-            }
-            state.copy(blocks = updated, swayPhaseSec = nextSwayPhase)
-        }
-
-        TowerPhase.TOPPLING -> {
-            val elapsed = state.toppleElapsedSec + clampedDt
-            if (elapsed >= TOPPLE_AUTO_CLEAR_SEC) {
-                state.copy(
-                    blocks = emptyList(),
-                    phase = TowerPhase.BUILDING,
-                    swayPhaseSec = nextSwayPhase,
-                    toppleElapsedSec = 0f,
-                )
-            } else {
-                val updated = state.blocks.map { block ->
-                    val nextVy = block.vy + BLOCK_TOPPLE_GRAVITY * clampedDt
-                    block.copy(
-                        tumbleX = block.tumbleX + block.vx * clampedDt,
-                        tumbleY = block.tumbleY + nextVy * clampedDt,
-                        vy = nextVy,
-                        tumbleAngleDeg = block.tumbleAngleDeg + block.angularVelDeg * clampedDt,
-                    )
-                }
-                state.copy(
-                    blocks = updated,
-                    swayPhaseSec = nextSwayPhase,
-                    toppleElapsedSec = elapsed,
-                )
-            }
-        }
+    if (clampedDt == 0f || state.blocks.isEmpty()) {
+        return if (state.lastImpactSpeed == 0f) state else state.copy(lastImpactSpeed = 0f)
     }
+
+    var acc = state.accumulatorSec + clampedDt
+    var blocks = state.blocks
+    var steps = 0
+    var maxImpact = 0f
+    while (acc >= PHYSICS_SUBSTEP_SEC && steps < MAX_SUBSTEPS_PER_FRAME) {
+        val (nextBlocks, impact) = stepPhysicsBodies(blocks, PHYSICS_SUBSTEP_SEC)
+        blocks = nextBlocks
+        if (impact > maxImpact) maxImpact = impact
+        acc -= PHYSICS_SUBSTEP_SEC
+        steps++
+    }
+    if (steps == MAX_SUBSTEPS_PER_FRAME && acc > PHYSICS_SUBSTEP_SEC * 2f) {
+        acc = 0f
+    }
+
+    return state.copy(
+        blocks = blocks,
+        accumulatorSec = acc,
+        lastImpactSpeed = maxImpact,
+    )
 }
 
 fun resetTower(state: BlockTowerState): BlockTowerState =
     state.copy(
         blocks = emptyList(),
-        phase = TowerPhase.BUILDING,
-        toppleElapsedSec = 0f,
+        accumulatorSec = 0f,
+        lastImpactSpeed = 0f,
     )

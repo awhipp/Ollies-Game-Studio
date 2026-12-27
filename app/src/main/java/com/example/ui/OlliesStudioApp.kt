@@ -78,8 +78,8 @@ fun OlliesStudioApp(
                 audioEngine.playNote(noteIndex)
             }
 
-            override fun speakAnimal(animalId: String, text: String, noteIndex: Int) {
-                audioEngine.speakAnimal(animalId, text, noteIndex)
+            override fun speakAnimal(animalId: String, text: String) {
+                audioEngine.speakAnimal(animalId, text)
             }
         }
     }
@@ -100,12 +100,8 @@ fun OlliesStudioApp(
             StudioHubScreen(
                 gamelets = GameletRegistry.allGamelets,
                 onOpenGamelet = { id ->
-                    val target = GameletRegistry.findById(id)
                     viewModel.openGamelet(id)
                     audioEngine.playEffect(SoundEffect.SPARKLE)
-                    if (target != null) {
-                        audioEngine.speakPrompt(resources.getString(target.titleRes))
-                    }
                 },
                 onOpenSettings = { showSettingsDialog = true },
             )
@@ -126,12 +122,10 @@ fun OlliesStudioApp(
                 onLockGamelet = {
                     showSettingsDialog = false
                     audioEngine.playEffect(SoundEffect.LOCK)
-                    audioEngine.speakPrompt(resources.getString(R.string.lock_status_locked))
                     viewModel.lockCurrentGamelet()
                 },
                 onUnlockGamelet = {
                     audioEngine.playEffect(SoundEffect.UNLOCK)
-                    audioEngine.speakPrompt(resources.getString(R.string.lock_status_unlocked))
                     viewModel.unlockCurrentGamelet()
                 },
             )

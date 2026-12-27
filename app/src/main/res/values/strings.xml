@@ -19,8 +19,6 @@
     <string name="lock_button_hold_hint">Hold 3s to lock</string>
     <string name="lock_button_description">Hold for 3 seconds to lock game for Ollie</string>
     <string name="lock_icon_description">Hold for 3 seconds to unlock and exit game</string>
-    <string name="lock_status_locked">Game Locked</string>
-    <string name="lock_status_unlocked">Game Unlocked</string>
 
     <!-- Gamelet titles & descriptions -->
     <string name="gamelet_coloring_title">Coloring Studio</string>
@@ -36,11 +34,11 @@
     <string name="gamelet_peekaboo_title">Peek-a-Boo Doors</string>
     <string name="gamelet_peekaboo_subtitle">Tap hiding spots to find animal friends</string>
     <string name="gamelet_bubbles_title">Bubble Pop</string>
-    <string name="gamelet_bubbles_subtitle">Tap floating bubbles to pop them</string>
+    <string name="gamelet_bubbles_subtitle">Tap big bubbles &amp; count endlessly</string>
     <string name="gamelet_blocks_title">Block Tower</string>
-    <string name="gamelet_blocks_subtitle">Stack colorful blocks &amp; crash!</string>
+    <string name="gamelet_blocks_subtitle">Drop colorful blocks &amp; crash!</string>
     <string name="gamelet_countingjar_title">Counting Jar</string>
-    <string name="gamelet_countingjar_subtitle">Drop &amp; count 1 to 10</string>
+    <string name="gamelet_countingjar_subtitle">Mix, drop &amp; count 1 to 10</string>
 
     <!-- Coloring Studio strings -->
     <string name="coloring_undo">Undo</string>
@@ -56,7 +54,6 @@
     <string name="coloring_template_whale">Whale</string>
     <string name="coloring_template_butterfly">Butterfly</string>
     <string name="coloring_canvas_description">Drawing canvas for coloring</string>
-    <string name="coloring_cleared_announcement">Fresh page</string>
     <string name="coloring_crayon_label">%1$s crayon</string>
 
     <!-- Animal names -->
@@ -108,33 +105,29 @@
 
     <!-- Peek-a-Boo Doors strings -->
     <string name="peekaboo_hide_again">Hide Again!</string>
-    <string name="peekaboo_hide_again_announcement">Hide again!</string>
-    <string name="peekaboo_reveal_announcement">Peek-a-boo! %1$s!</string>
     <string name="peekaboo_door_closed_description">Closed hiding spot %1$d. Tap to open!</string>
     <string name="peekaboo_door_open_description">%1$s peeking out. Tap to hear again!</string>
 
     <!-- Bubble Pop strings -->
     <string name="bubbles_playfield_description">Bubble pop playfield. Tap floating bubbles to pop them!</string>
-    <string name="bubbles_big_pop_announcement">Big pop!</string>
+    <string name="bubbles_count_description">Popped %1$d bubbles</string>
 
     <!-- Block Tower strings -->
-    <string name="blocks_add_button">Add Block</string>
+    <string name="blocks_drop_button">Drop</string>
+    <string name="blocks_rotate_button">Turn</string>
     <string name="blocks_crash_button">Crash!</string>
-    <string name="blocks_crash_announcement">Crash!</string>
-    <string name="blocks_full_announcement">So tall!</string>
-    <string name="blocks_build_area_description">Block tower playfield. Tap to stack a block or swipe to crash!</string>
-    <string name="blocks_count_description">%1$d blocks stacked</string>
+    <string name="blocks_next_label">Next</string>
+    <string name="blocks_build_area_description">Block tower playfield. Drag to aim and lift or tap to drop a block, or swipe to crash!</string>
+    <string name="blocks_count_description">%1$d blocks on the mat</string>
 
     <!-- Counting Jar strings -->
     <string name="countingjar_dump_button">Dump!</string>
-    <string name="countingjar_dump_announcement">Dump!</string>
     <string name="countingjar_theme_stars">Stars</string>
     <string name="countingjar_theme_marbles">Marbles</string>
     <string name="countingjar_theme_ducks">Ducks</string>
     <string name="countingjar_item_star">star</string>
     <string name="countingjar_item_marble">marble</string>
     <string name="countingjar_item_duck">duck</string>
-    <string name="countingjar_full_announcement">Ten! Yay!</string>
     <string name="countingjar_drop_zone_description">Counting jar. Tap to drop a %1$s!</string>
     <string name="countingjar_counter_description">Count: %1$d of 10</string>
 </resources>

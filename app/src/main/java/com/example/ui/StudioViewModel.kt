@@ -1,6 +1,7 @@
 package com.example.ui
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import com.example.audio.VoiceMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,9 +15,16 @@ data class StudioUiState(
     val voiceMode: VoiceMode = VoiceMode.GENTLE,
 )
 
-class StudioViewModel : ViewModel() {
+class StudioViewModel(
+    private val preferencesStore: StudioPreferencesStore? = null,
+) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(StudioUiState())
+    private val _uiState = MutableStateFlow(
+        StudioUiState(
+            soundEffectsEnabled = preferencesStore?.loadSoundEffectsEnabled(true) ?: true,
+            voiceMode = preferencesStore?.loadVoiceMode(VoiceMode.GENTLE) ?: VoiceMode.GENTLE,
+        ),
+    )
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
     fun openGamelet(gameletId: String) {
@@ -45,10 +53,30 @@ class StudioViewModel : ViewModel() {
     }
 
     fun toggleSoundEffects() {
-        _uiState.update { it.copy(soundEffectsEnabled = !it.soundEffectsEnabled) }
+        var updated = true
+        _uiState.update { state ->
+            updated = !state.soundEffectsEnabled
+            state.copy(soundEffectsEnabled = updated)
+        }
+        preferencesStore?.saveSoundEffectsEnabled(updated)
     }
 
     fun cycleVoiceMode() {
-        _uiState.update { it.copy(voiceMode = it.voiceMode.next()) }
+        var updated = VoiceMode.GENTLE
+        _uiState.update { state ->
+            updated = state.voiceMode.next()
+            state.copy(voiceMode = updated)
+        }
+        preferencesStore?.saveVoiceMode(updated)
+    }
+
+    companion object {
+        fun factory(preferencesStore: StudioPreferencesStore): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return StudioViewModel(preferencesStore = preferencesStore) as T
+                }
+            }
     }
 }

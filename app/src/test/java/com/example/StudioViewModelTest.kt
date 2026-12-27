@@ -87,4 +87,25 @@ class StudioViewModelTest {
         vm.toggleSoundEffects()
         assertTrue(vm.uiState.value.soundEffectsEnabled)
     }
+
+    @Test
+    fun preferencesStore_loadsInitialAudioSettings_andPersistsUpdates() {
+        val fakeStore = object : com.example.ui.StudioPreferencesStore {
+            var sounds = false
+            var mode = VoiceMode.NORMAL
+            override fun loadSoundEffectsEnabled(defaultValue: Boolean): Boolean = sounds
+            override fun saveSoundEffectsEnabled(enabled: Boolean) { sounds = enabled }
+            override fun loadVoiceMode(defaultValue: VoiceMode): VoiceMode = mode
+            override fun saveVoiceMode(mode: VoiceMode) { this.mode = mode }
+        }
+
+        val vm = StudioViewModel(preferencesStore = fakeStore)
+        assertFalse(vm.uiState.value.soundEffectsEnabled)
+        assertEquals(VoiceMode.NORMAL, vm.uiState.value.voiceMode)
+
+        vm.toggleSoundEffects()
+        vm.cycleVoiceMode()
+        assertTrue(fakeStore.sounds)
+        assertEquals(VoiceMode.OFF, fakeStore.mode)
+    }
 }

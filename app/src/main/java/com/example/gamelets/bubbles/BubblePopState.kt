@@ -6,12 +6,11 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
-const val MAX_ACTIVE_BUBBLES: Int = 10
-const val BUBBLE_SPAWN_INTERVAL_SEC: Float = 1.35f
+const val MAX_ACTIVE_BUBBLES: Int = 12
+const val BUBBLE_SPAWN_INTERVAL_SEC: Float = 1.05f
 const val GIANT_SPAWN_INTERVAL: Int = 6
 const val GIANT_BUBBLE_TAPS_REQUIRED: Int = 3
 const val BUBBLE_HIT_RADIUS_MULTIPLIER: Float = 1.25f
-const val BUBBLE_MAX_COUNT_CYCLE: Int = 10
 
 enum class BubbleKind {
     NORMAL,
@@ -61,7 +60,7 @@ data class BubbleEntity(
      */
     fun displayX(): Float =
         (baseX + sin(ageSec * swayFrequencyRad + swayPhase) * swayAmplitude)
-            .coerceIn(0.06f, 0.94f)
+            .coerceIn(0.09f, 0.91f)
 
     fun centerXPx(widthPx: Float): Float = displayX() * widthPx
 
@@ -91,17 +90,18 @@ data class BubbleTapResult(
 )
 
 /**
- * Seeds a lively opening screen with 5 well-spaced slow-floating bubbles.
+ * Seeds a lively opening screen with 6 prominent, well-spaced slow-floating bubbles.
  */
 fun createInitialBubblePopState(
     random: Random = Random.Default,
 ): BubblePopSimulationState {
     val startPositions = listOf(
-        0.18f to 0.72f,
-        0.36f to 0.42f,
-        0.54f to 0.78f,
-        0.71f to 0.36f,
-        0.84f to 0.64f,
+        0.16f to 0.72f,
+        0.32f to 0.36f,
+        0.48f to 0.78f,
+        0.64f to 0.32f,
+        0.79f to 0.68f,
+        0.88f to 0.38f,
     )
     var nextId = 1L
     val palette = BubblePaletteColor.entries
@@ -129,7 +129,7 @@ fun stepBubbleSimulation(
     dtSec: Float,
     random: Random = Random.Default,
 ): BubblePopSimulationState {
-    val clampedDt = dtSec.coerceIn(0f, 0.1f)
+    val clampedDt = dtSec.coerceIn(0f, 0.05f)
     if (clampedDt == 0f) return state
 
     val advanced = state.bubbles.mapNotNull { bubble ->
@@ -159,12 +159,12 @@ fun stepBubbleSimulation(
                 bubbles = bubbles + createGiantBubble(id = nextId++, random = random)
                 normalsSinceGiant = 0
             } else {
-                val baseX = randomFloat(random, 0.12f, 0.88f)
+                val baseX = randomFloat(random, 0.13f, 0.87f)
                 val color = BubblePaletteColor.entries[random.nextInt(BubblePaletteColor.entries.size)]
                 bubbles = bubbles + createNormalBubble(
                     id = nextId++,
                     baseX = baseX,
-                    y = 1.12f,
+                    y = 1.16f,
                     color = color,
                     random = random,
                 )
@@ -184,7 +184,7 @@ fun stepBubbleSimulation(
 /**
  * Resolves a single finger touch at ([touchX], [touchY]) against active bubbles
  * using a forgiving toddler hit radius. Giant bubbles wobble/grow across 3 taps
- * before splitting into 3 mini bubbles.
+ * before splitting into 3 mini bubbles. Counting continues endlessly (1, 2, 3, ...).
  */
 fun tapBubbleField(
     state: BubblePopSimulationState,
@@ -216,7 +216,7 @@ fun tapBubbleField(
     if (target.kind == BubbleKind.GIANT && target.tapsTaken + 1 < target.tapsRequired) {
         val grown = target.copy(
             tapsTaken = target.tapsTaken + 1,
-            radiusFrac = (target.radiusFrac + 0.020f).coerceAtMost(0.180f),
+            radiusFrac = (target.radiusFrac + 0.025f).coerceAtMost(0.215f),
             wobbleTimerSec = 0.45f,
         )
         val updated = state.bubbles.toMutableList().apply { set(hitIndex, grown) }
@@ -232,8 +232,8 @@ fun tapBubbleField(
 
     val remaining = state.bubbles.toMutableList().apply { removeAt(hitIndex) }
     var nextId = state.nextId
-    val nextPopCount = (state.popCount % BUBBLE_MAX_COUNT_CYCLE) + 1
     val nextTotal = state.totalPopped + 1
+    val nextPopCount = nextTotal
 
     if (target.kind == BubbleKind.GIANT) {
         val splitAnglesDeg = listOf(-145.0, -90.0, -35.0)
@@ -242,15 +242,15 @@ fun tapBubbleField(
         val minis = splitAnglesDeg.mapIndexed { i, deg ->
             val rad = deg * PI / 180.0
             val offsetDist = target.radiusFrac * 0.95f
-            val childX = (target.displayX() + cos(rad).toFloat() * offsetDist).coerceIn(0.10f, 0.90f)
-            val childY = (target.y + sin(rad).toFloat() * offsetDist).coerceIn(0.12f, 0.92f)
+            val childX = (target.displayX() + cos(rad).toFloat() * offsetDist).coerceIn(0.11f, 0.89f)
+            val childY = (target.y + sin(rad).toFloat() * offsetDist).coerceIn(0.12f, 0.90f)
             BubbleEntity(
                 id = nextId++,
                 kind = BubbleKind.MINI,
                 baseX = childX,
                 y = childY,
-                radiusFrac = randomFloat(random, 0.050f, 0.062f),
-                speedY = randomFloat(random, 0.105f, 0.135f),
+                radiusFrac = randomFloat(random, 0.066f, 0.082f),
+                speedY = randomFloat(random, 0.095f, 0.125f),
                 swayAmplitude = randomFloat(random, 0.020f, 0.036f),
                 swayFrequencyRad = randomFloat(random, 1.2f, 1.8f),
                 swayPhase = randomFloat(random, 0f, (2.0 * PI).toFloat()),
@@ -322,11 +322,11 @@ private fun createNormalBubble(
 ): BubbleEntity = BubbleEntity(
     id = id,
     kind = BubbleKind.NORMAL,
-    baseX = baseX.coerceIn(0.10f, 0.90f),
+    baseX = baseX.coerceIn(0.11f, 0.89f),
     y = y,
-    radiusFrac = randomFloat(random, 0.078f, 0.105f),
-    speedY = randomFloat(random, 0.068f, 0.098f),
-    swayAmplitude = randomFloat(random, 0.018f, 0.038f),
+    radiusFrac = randomFloat(random, 0.102f, 0.132f),
+    speedY = randomFloat(random, 0.064f, 0.092f),
+    swayAmplitude = randomFloat(random, 0.018f, 0.036f),
     swayFrequencyRad = randomFloat(random, 0.9f, 1.5f),
     swayPhase = randomFloat(random, 0f, (2.0 * PI).toFloat()),
     color = color,
@@ -340,9 +340,9 @@ private fun createGiantBubble(
     id = id,
     kind = BubbleKind.GIANT,
     baseX = randomFloat(random, 0.24f, 0.76f),
-    y = 1.18f,
-    radiusFrac = 0.135f,
-    speedY = 0.052f,
+    y = 1.22f,
+    radiusFrac = 0.165f,
+    speedY = 0.050f,
     swayAmplitude = 0.025f,
     swayFrequencyRad = 0.85f,
     swayPhase = randomFloat(random, 0f, (2.0 * PI).toFloat()),

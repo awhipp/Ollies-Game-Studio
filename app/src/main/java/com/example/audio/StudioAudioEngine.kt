@@ -179,7 +179,7 @@ class StudioAudioEngine internal constructor(
         set(value) {
             field = value
             if (value == VoiceMode.OFF) {
-                cancelPendingAudio()
+                cancelPendingSpeech()
                 tts?.stop()
             } else {
                 applySpeechTuning()
@@ -273,7 +273,7 @@ class StudioAudioEngine internal constructor(
      * (when sound effects are enabled). Cancels any queued speech or delayed/active
      * animal sound from earlier taps so rapid toddler tapping never piles up.
      */
-    fun speakAnimal(animalId: String, text: String, noteIndex: Int = 0) {
+    fun speakAnimal(animalId: String, text: String) {
         cancelPendingAudio()
         when {
             voiceMode == VoiceMode.OFF -> {
@@ -310,6 +310,16 @@ class StudioAudioEngine internal constructor(
         }
     }
 
+    private fun cancelPendingSpeech() {
+        pendingSpeechJob?.cancel()
+        pendingSpeechJob = null
+        synchronized(animalLock) {
+            pendingAnimalSoundJob?.cancel()
+            pendingAnimalSoundJob = null
+            pendingAnimalUtterance = null
+        }
+    }
+
     private fun cancelPendingAnimalSound() {
         synchronized(animalLock) {
             pendingAnimalSoundJob?.cancel()
@@ -320,9 +330,8 @@ class StudioAudioEngine internal constructor(
     }
 
     private fun cancelPendingAudio() {
-        pendingSpeechJob?.cancel()
-        pendingSpeechJob = null
-        cancelPendingAnimalSound()
+        cancelPendingSpeech()
+        onStopAnimalSound()
     }
 
     private fun triggerPendingAnimalSound(utteranceId: String) {

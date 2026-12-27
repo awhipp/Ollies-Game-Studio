@@ -3,18 +3,12 @@ package com.example
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.unit.DpRect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.audio.SoundEffect
-import com.example.audio.StudioAudioEngine
-import com.example.audio.TtsBackend
-import com.example.gamelets.GameletAudioCallbacks
 import com.example.gamelets.blocks.BlockTowerGameletScreen
 import com.example.gamelets.bubbles.BubblePopGameletScreen
 import com.example.gamelets.countingjar.CountingJarGameletScreen
@@ -36,60 +30,11 @@ class NewGameletsUiTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private class NoOpTtsBackend : TtsBackend {
-        override fun configureDefaults() = Unit
-        override fun setSpeechRate(speechRate: Float) = Unit
-        override fun setPitch(pitch: Float) = Unit
-        override fun speak(text: String, utteranceId: String) = Unit
-        override fun stop() = Unit
-        override fun shutdown() = Unit
-    }
-
-    private class RecordingAudioCallbacks : GameletAudioCallbacks {
-        val spokenItems = mutableListOf<Pair<String, Int>>()
-        val spokenPrompts = mutableListOf<String>()
-        val effects = mutableListOf<SoundEffect>()
-        val notes = mutableListOf<Int>()
-        val spokenAnimals = mutableListOf<Triple<String, String, Int>>()
-
-        override fun speakItem(text: String, noteIndex: Int) {
-            spokenItems += text to noteIndex
-        }
-
-        override fun speakPrompt(text: String) {
-            spokenPrompts += text
-        }
-
-        override fun playEffect(effect: SoundEffect) {
-            effects += effect
-        }
-
-        override fun playNote(noteIndex: Int) {
-            notes += noteIndex
-        }
-
-        override fun speakAnimal(animalId: String, text: String, noteIndex: Int) {
-            spokenAnimals += Triple(animalId, text, noteIndex)
-        }
-    }
-
-    private fun createTestAudioEngine(): StudioAudioEngine =
-        StudioAudioEngine(
-            onPlayMarimba = {},
-            onPlayEffect = {},
-            onReleaseSynth = {},
-            ttsFactory = { onReady ->
-                onReady()
-                NoOpTtsBackend()
-            },
-        )
-
-    private fun DpRect.overlaps(other: DpRect): Boolean =
-        left < other.right && right > other.left && top < other.bottom && bottom > other.top
-
     @Test
-    fun hub_scrollsToShowAllThreeNewGamelets_andOpensUnlocked() {
-        val audioEngine = createTestAudioEngine()
+    fun hub_displaysAllThreeNewGameletsWithoutScroll_andOpensSilentlyUnlocked() {
+        val backend = NoOpTtsBackend()
+        val effects = mutableListOf<SoundEffect>()
+        val audioEngine = createTestAudioEngine(backend = backend, effects = effects)
         val viewModel = StudioViewModel()
 
         composeTestRule.setContent {
@@ -102,19 +47,18 @@ class NewGameletsUiTest {
             }
         }
 
-        // Default autoAdvance=true lets LazyVerticalGrid settle during performScrollToNode
         listOf("countingjar", "blocks", "bubbles").forEach { id ->
-            composeTestRule.onNodeWithTag("gamelet_hub_grid")
-                .performScrollToNode(hasTestTag("gamelet_card_$id"))
             composeTestRule.onNodeWithTag("gamelet_card_$id").assertIsDisplayed()
         }
 
-        // Pause autoAdvance before entering Bubble Pop's continuous withFrameNanos loop
+        // Pause autoAdvance before entering Bubble Pop's continuous frame loop
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.onNodeWithTag("gamelet_card_bubbles").performClick()
         composeTestRule.mainClock.advanceTimeBy(500L)
         assertEquals("bubbles", viewModel.uiState.value.activeGameletId)
         assertFalse(viewModel.uiState.value.isLocked)
+        assertTrue(effects.contains(SoundEffect.SPARKLE))
+        assertTrue("Opening a gamelet should not announce its title, got: ${backend.spoken}", backend.spoken.isEmpty())
 
         audioEngine.release()
     }
@@ -136,7 +80,6 @@ class NewGameletsUiTest {
         }
         composeTestRule.mainClock.advanceTimeBy(300L)
 
-        // Bubble Pop clearance
         composeTestRule.runOnIdle {
             viewModel.openGamelet("bubbles")
             viewModel.lockCurrentGamelet()
@@ -144,9 +87,8 @@ class NewGameletsUiTest {
         composeTestRule.mainClock.advanceTimeBy(500L)
         val bubblesUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
         val bubblesField = composeTestRule.onNodeWithTag("bubbles_playfield").getUnclippedBoundsInRoot()
-        assertFalse("Unlock ($bubblesUnlock) must not overlap bubbles_playfield ($bubblesField)", bubblesUnlock.overlaps(bubblesField))
+        assertFalse(bubblesUnlock.overlaps(bubblesField))
 
-        // Block Tower clearance
         composeTestRule.runOnIdle {
             viewModel.openGamelet("blocks")
             viewModel.lockCurrentGamelet()
@@ -154,13 +96,14 @@ class NewGameletsUiTest {
         composeTestRule.mainClock.advanceTimeBy(500L)
         val blocksUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
         val blocksField = composeTestRule.onNodeWithTag("blocks_playfield").getUnclippedBoundsInRoot()
-        val blocksAdd = composeTestRule.onNodeWithTag("blocks_add_button").getUnclippedBoundsInRoot()
+        val blocksRotate = composeTestRule.onNodeWithTag("blocks_rotate_button").getUnclippedBoundsInRoot()
+        val blocksDrop = composeTestRule.onNodeWithTag("blocks_drop_button").getUnclippedBoundsInRoot()
         val blocksCrash = composeTestRule.onNodeWithTag("blocks_crash_button").getUnclippedBoundsInRoot()
         assertFalse(blocksUnlock.overlaps(blocksField))
-        assertFalse(blocksUnlock.overlaps(blocksAdd))
+        assertFalse(blocksUnlock.overlaps(blocksRotate))
+        assertFalse(blocksUnlock.overlaps(blocksDrop))
         assertFalse(blocksUnlock.overlaps(blocksCrash))
 
-        // Counting Jar clearance
         composeTestRule.runOnIdle {
             viewModel.openGamelet("countingjar")
             viewModel.lockCurrentGamelet()
@@ -178,7 +121,7 @@ class NewGameletsUiTest {
     }
 
     @Test
-    fun bubbles_tapPopsWithPopSoundAndCountingSpeech() {
+    fun bubbles_tapPopsWithPopSoundAndEndlessCountingPastTen() {
         val fakeAudio = RecordingAudioCallbacks()
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
@@ -188,20 +131,30 @@ class NewGameletsUiTest {
         }
         composeTestRule.mainClock.advanceTimeBy(100L)
 
-        composeTestRule.onNodeWithTag("bubbles_playfield")
-            .performSemanticsAction(SemanticsActions.OnClick)
-        composeTestRule.mainClock.advanceTimeBy(100L)
-        assertTrue(fakeAudio.effects.contains(SoundEffect.POP))
-        assertEquals(listOf("One"), fakeAudio.spokenPrompts)
+        // Pop initial 6 bubbles, advance clock to let more spawn, and count past 10
+        repeat(6) {
+            composeTestRule.onNodeWithTag("bubbles_playfield")
+                .performSemanticsAction(SemanticsActions.OnClick)
+            composeTestRule.mainClock.advanceTimeBy(60L)
+        }
+        repeat(6) {
+            // Advance 1.3s per spawn in small chunks matching max frame dt
+            repeat(30) { composeTestRule.mainClock.advanceTimeBy(45L) }
+            composeTestRule.onNodeWithTag("bubbles_playfield")
+                .performSemanticsAction(SemanticsActions.OnClick)
+            composeTestRule.mainClock.advanceTimeBy(60L)
+        }
 
-        composeTestRule.onNodeWithTag("bubbles_playfield")
-            .performSemanticsAction(SemanticsActions.OnClick)
-        composeTestRule.mainClock.advanceTimeBy(100L)
-        assertEquals(listOf("One", "Two"), fakeAudio.spokenPrompts)
+        assertTrue(fakeAudio.effects.contains(SoundEffect.POP))
+        assertEquals(
+            listOf("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "11", "12"),
+            fakeAudio.spokenPrompts,
+        )
+        composeTestRule.onNodeWithTag("bubbles_count_badge").assertIsDisplayed()
     }
 
     @Test
-    fun blocks_addStacksWithDropSoundAndNotes_andCrashPlaysCrashSound() {
+    fun blocks_rotateDropAndCrashEmitSfxWithZeroSpeechChatter() {
         val fakeAudio = RecordingAudioCallbacks()
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
@@ -211,21 +164,25 @@ class NewGameletsUiTest {
         }
         composeTestRule.mainClock.advanceTimeBy(100L)
 
-        composeTestRule.onNodeWithTag("blocks_add_button").performClick()
-        composeTestRule.onNodeWithTag("blocks_add_button").performClick()
+        composeTestRule.onNodeWithTag("blocks_next_preview").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("blocks_rotate_button").performClick()
+        assertTrue(fakeAudio.effects.contains(SoundEffect.POP))
+
+        composeTestRule.onNodeWithTag("blocks_drop_button").performClick()
+        composeTestRule.onNodeWithTag("blocks_drop_button").performClick()
         composeTestRule.mainClock.advanceTimeBy(100L)
 
         assertEquals(listOf(0, 1), fakeAudio.notes)
-        assertEquals(2, fakeAudio.effects.count { it == SoundEffect.BLOCK_DROP })
+        assertTrue(fakeAudio.effects.count { it == SoundEffect.BLOCK_DROP } >= 2)
 
         composeTestRule.onNodeWithTag("blocks_crash_button").performClick()
         composeTestRule.mainClock.advanceTimeBy(100L)
         assertTrue(fakeAudio.effects.contains(SoundEffect.TOWER_CRASH))
-        assertTrue(fakeAudio.spokenPrompts.contains("Crash!"))
+        assertTrue("Expected zero spoken prompts in Block Tower, got: ${fakeAudio.spokenPrompts}", fakeAudio.spokenPrompts.isEmpty())
     }
 
     @Test
-    fun countingJar_countsOneToTen_staysFull_switchesThemes_andDumps() {
+    fun countingJar_mixAndMatchCountsOneToTen_andDumpAndThemeSwitchesStaySilent() {
         val fakeAudio = RecordingAudioCallbacks()
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
@@ -235,28 +192,34 @@ class NewGameletsUiTest {
         }
         composeTestRule.mainClock.advanceTimeBy(100L)
 
-        repeat(10) {
-            composeTestRule.onNodeWithTag("countingjar_drop_zone").performClick()
+        // Drop 3 stars, switch to marbles & drop 3, switch to ducks & drop 4
+        repeat(3) {
+            composeTestRule.onNodeWithTag("countingjar_drop_zone")
+                .performSemanticsAction(SemanticsActions.OnClick)
+        }
+        composeTestRule.onNodeWithTag("countingjar_theme_marbles").performClick()
+        repeat(3) {
+            composeTestRule.onNodeWithTag("countingjar_drop_zone")
+                .performSemanticsAction(SemanticsActions.OnClick)
+        }
+        composeTestRule.onNodeWithTag("countingjar_theme_ducks").performClick()
+        repeat(4) {
+            composeTestRule.onNodeWithTag("countingjar_drop_zone")
+                .performSemanticsAction(SemanticsActions.OnClick)
         }
         composeTestRule.mainClock.advanceTimeBy(200L)
 
         assertEquals((0..9).toList(), fakeAudio.spokenItems.map { it.second })
         assertEquals("One", fakeAudio.spokenItems.first().first)
         assertEquals("Nine", fakeAudio.spokenItems[8].first)
-        assertEquals("Ten! Yay!", fakeAudio.spokenItems.last().first)
+        assertEquals("Ten", fakeAudio.spokenItems.last().first)
         assertTrue(fakeAudio.effects.contains(SoundEffect.SPARKLE))
+        assertTrue("Theme switches must not emit TTS prompts, got: ${fakeAudio.spokenPrompts}", fakeAudio.spokenPrompts.isEmpty())
 
-        // Switch theme mid-full
-        composeTestRule.onNodeWithTag("countingjar_theme_marbles").performClick()
-        composeTestRule.onNodeWithTag("countingjar_theme_ducks").performClick()
-        composeTestRule.mainClock.advanceTimeBy(100L)
-        assertTrue(fakeAudio.spokenPrompts.contains("Marbles"))
-        assertTrue(fakeAudio.spokenPrompts.contains("Ducks"))
-
-        // Explicit Dump! clears with CLEAR_PAGE effect and Dump! announcement
+        // Explicit Dump! clears with CLEAR_PAGE effect and zero TTS announcement
         composeTestRule.onNodeWithTag("countingjar_dump_button").performClick()
         composeTestRule.mainClock.advanceTimeBy(100L)
         assertTrue(fakeAudio.effects.contains(SoundEffect.CLEAR_PAGE))
-        assertTrue(fakeAudio.spokenPrompts.contains("Dump!"))
+        assertTrue("Dump must not announce speech, got: ${fakeAudio.spokenPrompts}", fakeAudio.spokenPrompts.isEmpty())
     }
 }

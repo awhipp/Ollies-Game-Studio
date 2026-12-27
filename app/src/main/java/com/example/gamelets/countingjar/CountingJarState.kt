@@ -1,13 +1,22 @@
 package com.example.gamelets.countingjar
 
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.random.Random
 
 const val MAX_JAR_COUNT: Int = 10
-const val DUMP_DURATION_SEC: Float = 1.15f
-const val JAR_GRAVITY: Float = 3.6f
-const val JAR_BOUNCE_RESTITUTION: Float = 0.34f
-const val JAR_DUMP_GRAVITY: Float = 3.2f
+const val JAR_ITEM_RADIUS_FRAC: Float = 0.112f
+const val JAR_ASPECT_RATIO: Float = 1.06f // jarHeight / jarWidth
+const val JAR_GRAVITY: Float = 3.2f
+const val JAR_SUBSTEP_SEC: Float = 1f / 120f
+const val JAR_MAX_SUBSTEPS_PER_FRAME: Int = 6
+const val JAR_COLLISION_ITERATIONS: Int = 6
+const val JAR_BOUNCE_RESTITUTION: Float = 0.26f
+const val JAR_DUMP_DURATION_SEC: Float = 2.0f
+const val JAR_DUMP_TARGET_TILT_DEG: Float = 118f
 
 enum class JarItemTheme {
     STARS,
@@ -27,52 +36,30 @@ enum class DropJarOutcome {
 }
 
 /**
- * Normalized interior slot inside the counting jar (4–3–2–1 pyramid) so all
- * 10 items stay cleanly separated and countable at a glance.
+ * Physical item inside the counting jar in normalized jar-interior coordinates:
+ * `xFrac` in `[0..1]` across jar width, `yFrac` in `[0..1]` across jar height
+ * (`y = 0` is open mouth, `y = 1` is jar floor). [kind] is stored per item so
+ * Stars, Marbles, and Ducks can be freely mixed and matched.
  */
-data class JarSlot(
+data class JarItem(
+    val id: Long,
+    val kind: JarItemTheme,
+    val colorIndex: Int,
     val xFrac: Float,
     val yFrac: Float,
-)
-
-val JAR_SLOTS: List<JarSlot> = listOf(
-    // Bottom row (4 items)
-    JarSlot(xFrac = 0.21f, yFrac = 0.85f),
-    JarSlot(xFrac = 0.403f, yFrac = 0.85f),
-    JarSlot(xFrac = 0.597f, yFrac = 0.85f),
-    JarSlot(xFrac = 0.79f, yFrac = 0.85f),
-    // Row 2 (3 items)
-    JarSlot(xFrac = 0.30f, yFrac = 0.66f),
-    JarSlot(xFrac = 0.50f, yFrac = 0.66f),
-    JarSlot(xFrac = 0.70f, yFrac = 0.66f),
-    // Row 3 (2 items)
-    JarSlot(xFrac = 0.39f, yFrac = 0.47f),
-    JarSlot(xFrac = 0.61f, yFrac = 0.47f),
-    // Top crown (1 item)
-    JarSlot(xFrac = 0.50f, yFrac = 0.28f),
-)
-
-data class JarItem(
-    val index: Int,
-    val slotXFrac: Float,
-    val slotYFrac: Float,
-    val rotationDeg: Float,
-    val colorIndex: Int,
-    val yFrac: Float = -0.18f,
+    val vxFrac: Float = 0f,
     val vyFrac: Float = 0f,
-    val settled: Boolean = false,
-    val dumpXFrac: Float = 0f,
-    val dumpYFrac: Float = 0f,
-    val dumpVxFrac: Float = 0f,
-    val dumpVyFrac: Float = 0f,
-    val dumpRotDeg: Float = 0f,
-    val dumpSpinDeg: Float = 0f,
+    val rotationDeg: Float = 0f,
+    val angularVelDeg: Float = 0f,
+    val radiusFrac: Float = JAR_ITEM_RADIUS_FRAC,
 )
 
 data class CountingJarState(
-    val theme: JarItemTheme = JarItemTheme.STARS,
+    val selectedTheme: JarItemTheme = JarItemTheme.STARS,
     val phase: JarPhase = JarPhase.FILLING,
     val items: List<JarItem> = emptyList(),
+    val nextId: Long = 1L,
+    val accumulatorSec: Float = 0f,
     val dropTrigger: Int = 0,
     val celebrationTrigger: Int = 0,
     val dumpTrigger: Int = 0,
@@ -83,6 +70,15 @@ data class CountingJarState(
 
     val isFull: Boolean
         get() = phase == JarPhase.FILLING && items.size >= MAX_JAR_COUNT
+
+    val tiltDeg: Float
+        get() = if (phase == JarPhase.DUMPING) {
+            val t = (dumpElapsedSec / 0.55f).coerceIn(0f, 1f)
+            val eased = 1f - (1f - t) * (1f - t)
+            JAR_DUMP_TARGET_TILT_DEG * eased
+        } else {
+            0f
+        }
 }
 
 data class DropJarResult(
@@ -92,16 +88,17 @@ data class DropJarResult(
 )
 
 fun createInitialCountingJarState(
-    theme: JarItemTheme = JarItemTheme.STARS,
-): CountingJarState = CountingJarState(theme = theme)
+    selectedTheme: JarItemTheme = JarItemTheme.STARS,
+): CountingJarState = CountingJarState(selectedTheme = selectedTheme)
 
 /**
- * Drops the next chunky item into the jar. If a dump animation is underway,
- * resets immediately and drops item #1 (zero wait). Once the jar holds all 10
- * items, keeps them in place until the toddler explicitly taps Dump!
+ * Drops a chunky physical item of [CountingJarState.selectedTheme] at [dropXFrac]
+ * (clamped inside the jar mouth). Existing items retain their own [JarItem.kind].
+ * Dumping resets immediately on drop (zero wait).
  */
 fun dropJarItem(
     state: CountingJarState,
+    dropXFrac: Float? = null,
     random: Random = Random.Default,
 ): DropJarResult {
     val baseState = if (state.phase == JarPhase.DUMPING) {
@@ -109,6 +106,7 @@ fun dropJarItem(
             phase = JarPhase.FILLING,
             items = emptyList(),
             dumpElapsedSec = 0f,
+            accumulatorSec = 0f,
         )
     } else {
         state
@@ -123,22 +121,31 @@ fun dropJarItem(
     }
 
     val index = baseState.items.size
-    val slot = JAR_SLOTS[index]
+    val minX = JAR_ITEM_RADIUS_FRAC + 0.04f
+    val maxX = 1f - JAR_ITEM_RADIUS_FRAC - 0.04f
+    val spawnX = if (dropXFrac != null) {
+        dropXFrac.coerceIn(minX, maxX)
+    } else {
+        (0.50f + (random.nextFloat() * 2f - 1f) * 0.24f).coerceIn(minX, maxX)
+    }
     val newItem = JarItem(
-        index = index,
-        slotXFrac = slot.xFrac,
-        slotYFrac = slot.yFrac,
-        rotationDeg = (random.nextFloat() * 2f - 1f) * 14f,
+        id = baseState.nextId,
+        kind = baseState.selectedTheme,
         colorIndex = index,
-        yFrac = -0.18f,
-        vyFrac = 0.25f,
-        settled = false,
+        xFrac = spawnX,
+        yFrac = -0.14f,
+        vxFrac = (random.nextFloat() * 2f - 1f) * 0.14f,
+        vyFrac = 0.28f,
+        rotationDeg = (random.nextFloat() * 2f - 1f) * 18f,
+        angularVelDeg = (random.nextFloat() * 2f - 1f) * 110f,
+        radiusFrac = JAR_ITEM_RADIUS_FRAC,
     )
     val updatedItems = baseState.items + newItem
     val reachedTen = updatedItems.size >= MAX_JAR_COUNT
     val nextState = baseState.copy(
         phase = JarPhase.FILLING,
         items = updatedItems,
+        nextId = baseState.nextId + 1,
         dropTrigger = baseState.dropTrigger + 1,
         celebrationTrigger = if (reachedTen) {
             baseState.celebrationTrigger + 1
@@ -154,16 +161,17 @@ fun dropJarItem(
 }
 
 /**
- * Switches the item theme (Stars, Marbles, Ducks) while preserving the current
- * items and count inside the jar.
+ * Selects the item type for future drops only, keeping all items already inside
+ * the jar unchanged so toddlers can mix and match Stars, Marbles, and Ducks.
  */
 fun selectJarTheme(
     state: CountingJarState,
     theme: JarItemTheme,
-): CountingJarState = state.copy(theme = theme)
+): CountingJarState = state.copy(selectedTheme = theme)
 
 /**
- * Triggers a playful tumble cascade emptying all items out of the jar.
+ * Smoothly tips the jar on its side so gravity physically pours all mixed items
+ * out through the open mouth.
  */
 fun dumpJar(
     state: CountingJarState,
@@ -173,88 +181,234 @@ fun dumpJar(
         return state
     }
 
-    val tumbling = state.items.mapIndexed { idx, item ->
-        val dir = if (idx % 2 == 0) 1f else 0.65f
+    val nudged = state.items.map { item ->
         item.copy(
-            yFrac = item.slotYFrac,
-            settled = true,
-            dumpXFrac = 0f,
-            dumpYFrac = 0f,
-            dumpVxFrac = dir * (0.45f + random.nextFloat() * 0.55f),
-            dumpVyFrac = -(0.55f + random.nextFloat() * 0.45f),
-            dumpRotDeg = item.rotationDeg,
-            dumpSpinDeg = (180f + random.nextFloat() * 200f) * (if (idx % 2 == 0) 1f else -1f),
+            vxFrac = item.vxFrac + 0.18f + random.nextFloat() * 0.15f,
+            vyFrac = item.vyFrac - (0.20f + random.nextFloat() * 0.20f),
+            angularVelDeg = item.angularVelDeg + (random.nextFloat() * 2f - 1f) * 120f,
         )
     }
 
     return state.copy(
         phase = JarPhase.DUMPING,
-        items = tumbling,
+        items = nudged,
         dumpTrigger = state.dumpTrigger + 1,
         dumpElapsedSec = 0f,
     )
 }
 
 /**
- * Integrates falling/bounce settling during [JarPhase.FILLING] and tumble
- * cascade kinematics during [JarPhase.DUMPING]. Filled jars remain at 10
- * until [dumpJar] is explicitly invoked.
+ * Advances fixed-timestep 2D circle physics inside the jar cavity (or pouring
+ * out the open mouth during [JarPhase.DUMPING]).
  */
 fun stepCountingJar(
     state: CountingJarState,
     dtSec: Float,
 ): CountingJarState {
     val clampedDt = dtSec.coerceIn(0f, 0.05f)
-    if (clampedDt == 0f) return state
+    if (clampedDt == 0f || state.items.isEmpty()) {
+        return if (state.phase == JarPhase.DUMPING && state.items.isEmpty()) {
+            state.copy(phase = JarPhase.FILLING, dumpElapsedSec = 0f, accumulatorSec = 0f)
+        } else {
+            state
+        }
+    }
 
-    return when (state.phase) {
-        JarPhase.FILLING -> {
-            val anyMoving = state.items.any { !it.settled }
-            if (!anyMoving) return state
-            val updated = state.items.map { item ->
-                if (item.settled) {
-                    item
-                } else {
-                    val nextVy = item.vyFrac + JAR_GRAVITY * clampedDt
-                    val nextY = item.yFrac + nextVy * clampedDt
-                    if (nextY >= item.slotYFrac) {
-                        val bounceVy = -nextVy * JAR_BOUNCE_RESTITUTION
-                        if (abs(bounceVy) < 0.22f) {
-                            item.copy(yFrac = item.slotYFrac, vyFrac = 0f, settled = true)
-                        } else {
-                            item.copy(yFrac = item.slotYFrac, vyFrac = bounceVy, settled = false)
-                        }
-                    } else {
-                        item.copy(yFrac = nextY, vyFrac = nextVy)
+    var acc = state.accumulatorSec + clampedDt
+    var current = state
+    var steps = 0
+    while (acc >= JAR_SUBSTEP_SEC && steps < JAR_MAX_SUBSTEPS_PER_FRAME) {
+        current = substepJarPhysics(current, JAR_SUBSTEP_SEC)
+        acc -= JAR_SUBSTEP_SEC
+        steps++
+        if (current.items.isEmpty()) {
+            acc = 0f
+            break
+        }
+    }
+    if (steps == JAR_MAX_SUBSTEPS_PER_FRAME && acc > JAR_SUBSTEP_SEC * 2f) {
+        acc = 0f
+    }
+
+    return current.copy(accumulatorSec = acc)
+}
+
+private fun substepJarPhysics(state: CountingJarState, dt: Float): CountingJarState {
+    val nextDumpElapsed = if (state.phase == JarPhase.DUMPING) state.dumpElapsedSec + dt else 0f
+    val tiltRad = (if (state.phase == JarPhase.DUMPING) {
+        val t = (nextDumpElapsed / 0.55f).coerceIn(0f, 1f)
+        JAR_DUMP_TARGET_TILT_DEG * (1f - (1f - t) * (1f - t))
+    } else {
+        0f
+    }) * (PI.toFloat() / 180f)
+
+    // Screen gravity (0, +g) projected into the tilted jar's local frame
+    val gx = JAR_GRAVITY * sin(tiltRad)
+    val gy = JAR_GRAVITY * cos(tiltRad) / JAR_ASPECT_RATIO
+
+    val work = state.items.map { item ->
+        var vx = item.vxFrac + gx * dt
+        var vy = item.vyFrac + gy * dt
+        val damp = if (state.phase == JarPhase.FILLING) 0.994f else 0.998f
+        vx *= damp
+        vy *= damp
+        val x = item.xFrac + vx * dt
+        val y = item.yFrac + vy * dt
+        val angVel = item.angularVelDeg * 0.992f
+        val rot = item.rotationDeg + angVel * dt
+        MutableJarBody(
+            id = item.id,
+            kind = item.kind,
+            colorIndex = item.colorIndex,
+            x = x,
+            y = y,
+            vx = vx,
+            vy = vy,
+            rotDeg = rot,
+            angVelDeg = angVel,
+            r = item.radiusFrac,
+        )
+    }.toMutableList()
+
+    val isDumping = state.phase == JarPhase.DUMPING
+    for (iter in 0 until JAR_COLLISION_ITERATIONS) {
+        // Pairwise circle-circle collisions in isotropic width units
+        for (i in work.indices) {
+            for (j in i + 1 until work.size) {
+                val a = work[i]
+                val b = work[j]
+                val dx = b.x - a.x
+                val dy = (b.y - a.y) * JAR_ASPECT_RATIO
+                val minDist = a.r + b.r
+                val distSq = dx * dx + dy * dy
+                if (distSq < minDist * minDist) {
+                    val dist = if (distSq > 1e-8f) hypot(dx, dy) else 0.001f
+                    val nx = if (distSq > 1e-8f) dx / dist else 1f
+                    val ny = if (distSq > 1e-8f) dy / dist else 0f
+                    val overlap = minDist - dist
+
+                    // Separate equally
+                    val sepX = nx * overlap * 0.5f
+                    val sepY = (ny * overlap * 0.5f) / JAR_ASPECT_RATIO
+                    a.x -= sepX
+                    a.y -= sepY
+                    b.x += sepX
+                    b.y += sepY
+
+                    // Velocity impulse in isotropic units
+                    val rvx = b.vx - a.vx
+                    val rvy = (b.vy - a.vy) * JAR_ASPECT_RATIO
+                    val vn = rvx * nx + rvy * ny
+                    if (vn < 0f) {
+                        val e = if (-vn > 0.35f) JAR_BOUNCE_RESTITUTION else 0f
+                        val jImp = -(1f + e) * vn * 0.5f
+                        a.vx -= nx * jImp
+                        a.vy -= (ny * jImp) / JAR_ASPECT_RATIO
+                        b.vx += nx * jImp
+                        b.vy += (ny * jImp) / JAR_ASPECT_RATIO
+
+                        // Subtle tangential friction + playful roll spin
+                        val tx = -ny
+                        val ty = nx
+                        val vt = rvx * tx + rvy * ty
+                        val friction = (-vt * 0.22f).coerceIn(-0.4f, 0.4f)
+                        a.vx -= tx * friction
+                        a.vy -= (ty * friction) / JAR_ASPECT_RATIO
+                        b.vx += tx * friction
+                        b.vy += (ty * friction) / JAR_ASPECT_RATIO
+                        a.angVelDeg -= friction * 160f
+                        b.angVelDeg += friction * 160f
                     }
                 }
             }
-            state.copy(items = updated)
         }
 
-        JarPhase.DUMPING -> {
-            val elapsed = state.dumpElapsedSec + clampedDt
-            if (elapsed >= DUMP_DURATION_SEC) {
-                state.copy(
-                    phase = JarPhase.FILLING,
-                    items = emptyList(),
-                    dumpElapsedSec = 0f,
-                )
-            } else {
-                val updated = state.items.map { item ->
-                    val nextVy = item.dumpVyFrac + JAR_DUMP_GRAVITY * clampedDt
-                    item.copy(
-                        dumpXFrac = item.dumpXFrac + item.dumpVxFrac * clampedDt,
-                        dumpYFrac = item.dumpYFrac + nextVy * clampedDt,
-                        dumpVyFrac = nextVy,
-                        dumpRotDeg = item.dumpRotDeg + item.dumpSpinDeg * clampedDt,
-                    )
+        // Jar interior wall constraints (open top mouth at y <= 0.02f lets items enter & pour out)
+        for (body in work) {
+            val rX = body.r
+            val rY = body.r / JAR_ASPECT_RATIO
+            val insideMouth = body.y > 0.02f
+            if (insideMouth) {
+                if (body.x < rX) {
+                    body.x = rX
+                    if (body.vx < 0f) body.vx = -body.vx * JAR_BOUNCE_RESTITUTION
+                    body.angVelDeg += body.vy * 45f
                 }
-                state.copy(
-                    items = updated,
-                    dumpElapsedSec = elapsed,
-                )
+                if (body.x > 1f - rX) {
+                    body.x = 1f - rX
+                    if (body.vx > 0f) body.vx = -body.vx * JAR_BOUNCE_RESTITUTION
+                    body.angVelDeg -= body.vy * 45f
+                }
+                if (body.y > 1f - rY) {
+                    body.y = 1f - rY
+                    if (body.vy > 0f) {
+                        body.vy = if (body.vy > 0.30f) -body.vy * JAR_BOUNCE_RESTITUTION else 0f
+                    }
+                    body.vx *= 0.90f
+                    body.angVelDeg += body.vx * 55f
+                }
+            } else if (!isDumping) {
+                // While filling, gently guide newly dropped items toward the open mouth
+                if (body.x < rX) {
+                    body.x = rX
+                    if (body.vx < 0f) body.vx = -body.vx * 0.2f
+                }
+                if (body.x > 1f - rX) {
+                    body.x = 1f - rX
+                    if (body.vx > 0f) body.vx = -body.vx * 0.2f
+                }
             }
         }
     }
+
+    val updated = work.mapNotNull { body ->
+        if (isDumping && (body.y < -1.1f || abs(body.x) > 2.4f || body.y > 2.4f)) {
+            null
+        } else {
+            // Settle tiny micro-drift during filling so piled toys look restful
+            val speedSq = body.vx * body.vx + body.vy * body.vy
+            val vx = if (!isDumping && speedSq < 0.0005f) 0f else body.vx
+            val vy = if (!isDumping && speedSq < 0.0005f) 0f else body.vy
+            val angVel = if (!isDumping && abs(body.angVelDeg) < 2.0f && speedSq < 0.001f) 0f else body.angVelDeg
+            JarItem(
+                id = body.id,
+                kind = body.kind,
+                colorIndex = body.colorIndex,
+                xFrac = body.x,
+                yFrac = body.y,
+                vxFrac = vx,
+                vyFrac = vy,
+                rotationDeg = body.rotDeg,
+                angularVelDeg = angVel,
+                radiusFrac = body.r,
+            )
+        }
+    }
+
+    return if (isDumping && (updated.isEmpty() || nextDumpElapsed >= JAR_DUMP_DURATION_SEC)) {
+        state.copy(
+            phase = JarPhase.FILLING,
+            items = emptyList(),
+            dumpElapsedSec = 0f,
+            accumulatorSec = 0f,
+        )
+    } else {
+        state.copy(
+            items = updated,
+            dumpElapsedSec = nextDumpElapsed,
+        )
+    }
 }
+
+private class MutableJarBody(
+    val id: Long,
+    val kind: JarItemTheme,
+    val colorIndex: Int,
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    var rotDeg: Float,
+    var angVelDeg: Float,
+    val r: Float,
+)

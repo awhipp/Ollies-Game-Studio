@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -56,6 +58,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.audio.SoundEffect
@@ -88,12 +91,12 @@ private data class CrayonChoice(
 private enum class BrushPreset(
     val id: String,
     @StringRes val labelRes: Int,
-    val strokePx: Float,
+    val strokeDp: Dp,
     val dotDp: Int,
 ) {
-    SMALL("small", R.string.coloring_size_small, 16f, 12),
-    MEDIUM("medium", R.string.coloring_size_medium, 32f, 20),
-    JUMBO("jumbo", R.string.coloring_size_large, 54f, 30),
+    SMALL("small", R.string.coloring_size_small, 10.dp, 12),
+    MEDIUM("medium", R.string.coloring_size_medium, 20.dp, 20),
+    JUMBO("jumbo", R.string.coloring_size_large, 32.dp, 30),
 }
 
 private data class DrawnStroke(
@@ -120,16 +123,18 @@ fun ColoringGameletScreen(
     audio: GameletAudioCallbacks,
     modifier: Modifier = Modifier,
 ) {
+    val density = LocalDensity.current
     var selectedCrayon by remember { mutableStateOf(CrayonChoices.first()) }
     var isEraser by remember { mutableStateOf(false) }
     var selectedBrush by remember { mutableStateOf(BrushPreset.SMALL) }
     var selectedTemplate by remember { mutableStateOf(ColoringTemplate.DINO) }
 
     val strokes = remember { mutableStateListOf<DrawnStroke>() }
-    var activePoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    val activePoints = remember { mutableStateListOf<Offset>() }
+    var activeStrokeColor by remember { mutableStateOf(CrayonChoices.first().color) }
+    var activeStrokePx by remember { mutableStateOf(with(density) { BrushPreset.SMALL.strokeDp.toPx() }) }
 
     val canvasDescription = stringResource(R.string.coloring_canvas_description)
-    val clearedText = stringResource(R.string.coloring_cleared_announcement)
     val eraserLabel = stringResource(R.string.coloring_eraser)
 
     Column(
@@ -207,7 +212,7 @@ fun ColoringGameletScreen(
                             .clip(RoundedCornerShape(16.dp))
                             .clickable(role = Role.Button) {
                                 isEraser = true
-                                audio.speakItem(eraserLabel, 4)
+                                audio.playNote(4)
                             },
                     ) {
                         Row(
@@ -245,39 +250,45 @@ fun ColoringGameletScreen(
                     .semantics { contentDescription = canvasDescription },
             ) {
                 val activeColor = if (isEraser) PaperWhite else selectedCrayon.color
-                val activeStrokeWidth = if (isEraser) selectedBrush.strokePx * 1.45f else selectedBrush.strokePx
+                val baseStrokePx = with(density) { selectedBrush.strokeDp.toPx() }
+                val activeStrokeWidth = if (isEraser) baseStrokePx * 1.45f else baseStrokePx
+                val latestColor by rememberUpdatedState(activeColor)
+                val latestStrokeWidth by rememberUpdatedState(activeStrokeWidth)
 
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(24.dp))
                         .background(PaperWhite)
-                        .pointerInput(activeColor, activeStrokeWidth) {
+                        .pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 down.consume()
-                                val currentList = mutableListOf(down.position)
-                                activePoints = currentList.toList()
+                                val strokeColor = latestColor
+                                val strokeWidth = latestStrokeWidth
+                                activeStrokeColor = strokeColor
+                                activeStrokePx = strokeWidth
+                                activePoints.clear()
+                                activePoints.add(down.position)
 
                                 drag(down.id) { change ->
                                     change.consume()
                                     val pos = change.position
-                                    if (currentList.lastOrNull()?.let { (it - pos).getDistance() > 2.5f } != false) {
-                                        currentList.add(pos)
-                                        activePoints = currentList.toList()
+                                    if (activePoints.lastOrNull()?.let { (it - pos).getDistance() > 2.5f } != false) {
+                                        activePoints.add(pos)
                                     }
                                 }
 
-                                if (currentList.isNotEmpty()) {
+                                if (activePoints.isNotEmpty()) {
                                     strokes.add(
                                         DrawnStroke(
-                                            points = currentList.toList(),
-                                            color = activeColor,
-                                            strokeWidth = activeStrokeWidth,
+                                            points = activePoints.toList(),
+                                            color = strokeColor,
+                                            strokeWidth = strokeWidth,
                                         ),
                                     )
                                 }
-                                activePoints = emptyList()
+                                activePoints.clear()
                             }
                         },
                 ) {
@@ -287,7 +298,7 @@ fun ColoringGameletScreen(
                     }
                     // Draw live stroke under Ollie's finger
                     if (activePoints.isNotEmpty()) {
-                        drawSmoothStroke(activePoints, activeColor, activeStrokeWidth)
+                        drawSmoothStroke(activePoints, activeStrokeColor, activeStrokePx)
                     }
                     // Overlay crisp coloring-book outlines on top so strokes never cover the picture!
                     drawColoringTemplate(selectedTemplate)
@@ -393,9 +404,8 @@ fun ColoringGameletScreen(
                             enabled = strokes.isNotEmpty(),
                             onCleared = {
                                 strokes.clear()
-                                activePoints = emptyList()
+                                activePoints.clear()
                                 audio.playEffect(SoundEffect.CLEAR_PAGE)
-                                audio.speakPrompt(clearedText)
                             },
                         )
                     }
@@ -428,7 +438,11 @@ fun ColoringGameletScreen(
                         .clip(RoundedCornerShape(20.dp))
                         .clickable(role = Role.Button) {
                             selectedTemplate = template
-                            audio.speakItem(label, template.ordinal)
+                            if (template == ColoringTemplate.BLANK) {
+                                audio.playEffect(SoundEffect.POP)
+                            } else {
+                                audio.speakItem(label, template.ordinal)
+                            }
                         },
                 ) {
                     Row(
