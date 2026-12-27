@@ -10,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,30 +33,26 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,10 +77,6 @@ import com.example.ui.theme.ToySkySoft
 import com.example.ui.theme.ToySun
 import com.example.ui.theme.ToyTeal
 import com.example.ui.theme.WarmSandSurface
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 
 private data class CrayonChoice(
     val id: String,
@@ -131,7 +122,7 @@ fun ColoringGameletScreen(
 ) {
     var selectedCrayon by remember { mutableStateOf(CrayonChoices.first()) }
     var isEraser by remember { mutableStateOf(false) }
-    var selectedBrush by remember { mutableStateOf(BrushPreset.MEDIUM) }
+    var selectedBrush by remember { mutableStateOf(BrushPreset.SMALL) }
     var selectedTemplate by remember { mutableStateOf(ColoringTemplate.DINO) }
 
     val strokes = remember { mutableStateListOf<DrawnStroke>() }
@@ -303,7 +294,7 @@ fun ColoringGameletScreen(
                 }
             }
 
-            // Right Tool Rail: Brush Sizes + Undo + Brief-Hold Clear Page
+            // Right Tool Rail: Brush Sizes + Undo + One-Tap Clear Page
             Surface(
                 shape = RoundedCornerShape(26.dp),
                 color = WarmSandSurface,
@@ -342,7 +333,10 @@ fun ColoringGameletScreen(
                                         selectedBrush = preset
                                         audio.playEffect(SoundEffect.POP)
                                     }
-                                    .semantics { contentDescription = brushDesc },
+                                    .semantics {
+                                        contentDescription = brushDesc
+                                        selected = isSelected
+                                    },
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Box(
@@ -356,7 +350,7 @@ fun ColoringGameletScreen(
                         }
                     }
 
-                    // Undo + Hold-to-Clear actions
+                    // Undo + Clear actions
                     Column(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -395,7 +389,7 @@ fun ColoringGameletScreen(
                             }
                         }
 
-                        HoldToClearButton(
+                        ClearPageButton(
                             enabled = strokes.isNotEmpty(),
                             onCleared = {
                                 strokes.clear()
@@ -510,70 +504,34 @@ private fun CrayonDotButton(
 }
 
 /**
- * Requires a short 0.9-second hold to clear the page so toddlers don't wipe
- * their drawing accidentally with a stray hand press.
+ * One-tap clear button matching the Undo button style so toddlers can clear
+ * a page easily while Undo remains available for single-stroke mistakes.
  */
 @Composable
-private fun HoldToClearButton(
+private fun ClearPageButton(
     enabled: Boolean,
     onCleared: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    var progress by remember { mutableFloatStateOf(0f) }
-    val clearLabel = stringResource(R.string.coloring_clear_hold)
+    val clearLabel = stringResource(R.string.coloring_clear_short)
 
-    Box(
-        contentAlignment = Alignment.Center,
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (enabled) ToyCoralSoft else PaperWhite,
+        border = BorderStroke(
+            width = 2.dp,
+            color = if (enabled) ToyCoral.copy(alpha = 0.45f) else SoftBorder,
+        ),
         modifier = Modifier
             .size(64.dp)
             .testTag("coloring_clear_button")
-            .semantics { contentDescription = clearLabel }
             .clip(RoundedCornerShape(18.dp))
-            .background(if (enabled) ToyCoralSoft else PaperWhite)
-            .pointerInput(enabled) {
-                if (!enabled) return@pointerInput
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    var cleared = false
-                    val job: Job = scope.launch {
-                        val start = System.currentTimeMillis()
-                        val holdMs = 850L
-                        while (isActive) {
-                            val frac = ((System.currentTimeMillis() - start).toFloat() / holdMs).coerceIn(0f, 1f)
-                            progress = frac
-                            if (frac >= 1f) {
-                                cleared = true
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onCleared()
-                                delay(120L)
-                                progress = 0f
-                                break
-                            }
-                            delay(16L)
-                        }
-                    }
-                    waitForUpOrCancellation()
-                    job.cancel()
-                    if (!cleared) {
-                        progress = 0f
-                    }
-                }
-            },
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onCleared,
+            )
+            .semantics { contentDescription = clearLabel },
     ) {
-        if (progress > 0f) {
-            Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
-                drawArc(
-                    color = ToyCoral,
-                    startAngle = -90f,
-                    sweepAngle = 360f * progress,
-                    useCenter = false,
-                    style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
-                    size = Size(size.width, size.height),
-                )
-            }
-        }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -586,7 +544,7 @@ private fun HoldToClearButton(
                 modifier = Modifier.size(26.dp),
             )
             Text(
-                text = stringResource(R.string.coloring_clear_short),
+                text = clearLabel,
                 style = MaterialTheme.typography.labelMedium,
                 color = if (enabled) ToyCoral else InkNavyMuted.copy(alpha = 0.4f),
             )
