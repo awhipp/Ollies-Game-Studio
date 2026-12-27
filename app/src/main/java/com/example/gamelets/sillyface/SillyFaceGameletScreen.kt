@@ -59,7 +59,6 @@ import com.example.ui.theme.InkNavy
 import com.example.ui.theme.PaperWhite
 import com.example.ui.theme.ToyBerry
 import com.example.ui.theme.ToyBerryDeep
-import com.example.ui.theme.ToyCoral
 import com.example.ui.theme.ToyCoralDeep
 import com.example.ui.theme.ToyMeadow
 import com.example.ui.theme.ToyMeadowDeep
@@ -194,8 +193,8 @@ fun SillyFaceGameletScreen(
                 title = stringResource(R.string.sillyface_category_hat),
                 activeLabel = stringResource(hatLabelRes(state.hat)),
                 state = state,
-                backgroundColor = ToyBerry,
-                shadowColor = ToyBerryDeep,
+                backgroundColor = ToyBerryDeep,
+                shadowColor = InkNavy,
                 contentColor = PaperWhite,
                 onClick = { handleCategoryTap(SillyFaceCategory.HAT) },
                 modifier = Modifier
@@ -220,9 +219,9 @@ fun SillyFaceGameletScreen(
                 title = stringResource(R.string.sillyface_category_nose),
                 activeLabel = stringResource(noseLabelRes(state.nose)),
                 state = state,
-                backgroundColor = ToyCoral,
-                shadowColor = ToyCoralDeep,
-                contentColor = InkNavy,
+                backgroundColor = ToyCoralDeep,
+                shadowColor = ToyTangerineDeep,
+                contentColor = PaperWhite,
                 onClick = { handleCategoryTap(SillyFaceCategory.NOSE) },
                 modifier = Modifier
                     .fillMaxWidth()

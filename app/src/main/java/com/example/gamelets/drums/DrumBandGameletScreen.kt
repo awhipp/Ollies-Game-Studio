@@ -13,12 +13,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -295,7 +296,10 @@ private fun DrumPad(
                         shape = RoundedCornerShape(28.dp),
                         color = PaperWhite.copy(alpha = 0.96f),
                         border = BorderStroke(3.dp, InkNavy),
-                        modifier = Modifier.size(width = 210.dp, height = 178.dp),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .aspectRatio(210f / 178f)
+                            .widthIn(max = 210.dp),
                     ) {
                         Box(
                             modifier = Modifier

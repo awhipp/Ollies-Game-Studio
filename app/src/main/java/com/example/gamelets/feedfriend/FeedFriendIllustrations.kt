@@ -229,7 +229,7 @@ fun HungryFriendCanvas(
                 center = Offset(cx, mouthY),
                 style = Stroke(
                     width = 4.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f)),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
                 ),
             )
         }

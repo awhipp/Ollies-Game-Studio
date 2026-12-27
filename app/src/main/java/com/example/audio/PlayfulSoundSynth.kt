@@ -313,16 +313,16 @@ class PlayfulSoundSynth {
                         cachedEffectTracks.remove(effect)
                         toRelease += existing
                     }
+                    // Evict before allocating so live AudioTrack count stays strictly <= MAX_CACHED_EFFECT_TRACKS
+                    val iterator = cachedEffectTracks.entries.iterator()
+                    while (cachedEffectTracks.size >= MAX_CACHED_EFFECT_TRACKS && iterator.hasNext()) {
+                        val eldest = iterator.next()
+                        iterator.remove()
+                        toRelease += eldest.value
+                    }
                     createInitializedStaticTrack(samples)?.also { created ->
                         cachedEffectTracks[effect] = created
                     }
-                }
-
-                val iterator = cachedEffectTracks.entries.iterator()
-                while (cachedEffectTracks.size > MAX_CACHED_EFFECT_TRACKS && iterator.hasNext()) {
-                    val eldest = iterator.next()
-                    iterator.remove()
-                    toRelease += eldest.value
                 }
 
                 if (!released) {

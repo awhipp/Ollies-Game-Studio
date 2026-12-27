@@ -83,10 +83,18 @@ class StudioViewModel(
         _uiState.update { it.copy(isLocked = false) }
     }
 
-    fun selectHubFilter(filter: HubFilter) {
+    fun selectHubFilter(filter: HubFilter): Boolean {
+        var changed = false
         _uiState.update { state ->
-            if (state.selectedHubFilter == filter) state else state.copy(selectedHubFilter = filter)
+            if (state.selectedHubFilter == filter) {
+                changed = false
+                state
+            } else {
+                changed = true
+                state.copy(selectedHubFilter = filter)
+            }
         }
+        return changed
     }
 
     /**

@@ -31,47 +31,63 @@ class DrumBandUiTest {
 
     @Test
     fun drumBand_lockedUnlockButtonNeverOverlapsPads_andPadsDoNotOverlapEachOther() {
+        verifyPadClearance()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w1024dp-h600dp-land")
+    fun drumBand_compactTablet_padsFitWithoutOverlapAndClearUnlockButton() {
+        verifyPadClearance()
+    }
+
+    private fun verifyPadClearance() {
         val audioEngine = createTestAudioEngine()
         val viewModel = StudioViewModel()
-
-        composeTestRule.setContent {
-            OlliesStudioTheme {
-                OlliesStudioApp(
-                    audioEngine = audioEngine,
-                    onLockedStateChanged = {},
-                    viewModel = viewModel,
-                )
+        try {
+            composeTestRule.setContent {
+                OlliesStudioTheme {
+                    OlliesStudioApp(
+                        audioEngine = audioEngine,
+                        onLockedStateChanged = {},
+                        viewModel = viewModel,
+                    )
+                }
             }
-        }
 
-        composeTestRule.runOnIdle {
-            viewModel.openGamelet("drums")
-            viewModel.lockCurrentGamelet()
-        }
-        composeTestRule.waitForIdle()
+            composeTestRule.runOnIdle {
+                viewModel.openGamelet("drums")
+                viewModel.lockCurrentGamelet()
+            }
+            composeTestRule.waitForIdle()
 
-        val fieldBounds = composeTestRule.onNodeWithTag("drum_playfield").getUnclippedBoundsInRoot()
-        assertTrue(fieldBounds.right > fieldBounds.left && fieldBounds.bottom > fieldBounds.top)
+            val fieldBounds = composeTestRule.onNodeWithTag("drum_playfield").getUnclippedBoundsInRoot()
+            assertTrue(fieldBounds.right > fieldBounds.left && fieldBounds.bottom > fieldBounds.top)
 
-        val unlockBounds = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
-        val padBounds = DefaultDrumPads.map { pad ->
-            val bounds = composeTestRule.onNodeWithTag("drum_pad_${pad.instrument.id}").getUnclippedBoundsInRoot()
-            assertFalse(
-                "Unlock ($unlockBounds) must not overlap drum_pad_${pad.instrument.id} ($bounds)",
-                unlockBounds.overlaps(bounds),
-            )
-            pad.instrument.id to bounds
-        }
-        for (i in padBounds.indices) {
-            for (j in i + 1 until padBounds.size) {
+            val unlockBounds = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+            val padBounds = DefaultDrumPads.map { pad ->
+                val bounds = composeTestRule.onNodeWithTag("drum_pad_${pad.instrument.id}").getUnclippedBoundsInRoot()
                 assertFalse(
-                    "Pad ${padBounds[i].first} must not overlap ${padBounds[j].first}",
-                    padBounds[i].second.overlaps(padBounds[j].second),
+                    "Unlock ($unlockBounds) must not overlap drum_pad_${pad.instrument.id} ($bounds)",
+                    unlockBounds.overlaps(bounds),
                 )
+                assertTrue(
+                    "Pad ${pad.instrument.id} ($bounds) must fit inside playfield ($fieldBounds)",
+                    bounds.top >= fieldBounds.top && bounds.bottom <= fieldBounds.bottom &&
+                        bounds.left >= fieldBounds.left && bounds.right <= fieldBounds.right,
+                )
+                pad.instrument.id to bounds
             }
+            for (i in padBounds.indices) {
+                for (j in i + 1 until padBounds.size) {
+                    assertFalse(
+                        "Pad ${padBounds[i].first} must not overlap ${padBounds[j].first}",
+                        padBounds[i].second.overlaps(padBounds[j].second),
+                    )
+                }
+            }
+        } finally {
+            audioEngine.release()
         }
-
-        audioEngine.release()
     }
 
     @Test

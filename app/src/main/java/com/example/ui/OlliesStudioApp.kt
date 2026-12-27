@@ -108,8 +108,7 @@ fun OlliesStudioApp(
                 favoriteIds = uiState.favoriteGameletIds,
                 recentIds = uiState.recentGameletIds,
                 onSelectFilter = { filter ->
-                    if (filter != uiState.selectedHubFilter) {
-                        viewModel.selectHubFilter(filter)
+                    if (viewModel.selectHubFilter(filter)) {
                         audioEngine.playEffect(SoundEffect.POP)
                     }
                 },
