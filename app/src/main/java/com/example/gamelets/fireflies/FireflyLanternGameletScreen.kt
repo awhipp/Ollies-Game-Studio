@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -190,6 +191,7 @@ fun FireflyLanternGameletScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .clipToBounds()
             .background(
                 Brush.verticalGradient(
                     colors = listOf(DuskTop, DuskMid, DuskHorizon),
@@ -383,8 +385,8 @@ fun FireflyLanternGameletScreen(
             color = PaperWhite.copy(alpha = 0.94f),
             border = BorderStroke(3.dp, InkNavy),
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 18.dp, end = 120.dp)
+                .align(Alignment.TopEnd)
+                .padding(top = 24.dp, end = 52.dp)
                 .scale(badgeScale.value)
                 .widthIn(min = 78.dp)
                 .heightIn(min = 52.dp)

@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -114,8 +115,9 @@ fun RainbowPegboardGameletScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .clipToBounds()
             .background(Brush.verticalGradient(colors = listOf(ToyPlumSoft, WarmSandSurface)))
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 48.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Top bar: pattern cards + Undo / Clear (SFX-only)

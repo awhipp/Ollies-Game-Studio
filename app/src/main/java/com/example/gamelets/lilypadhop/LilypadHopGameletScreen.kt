@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -98,6 +99,7 @@ fun LilypadHopGameletScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .clipToBounds()
             .testTag("lilypadhop_playfield")
             .background(
                 Brush.verticalGradient(colors = listOf(PondTop, PondMid, PondDeep)),
@@ -254,7 +256,7 @@ fun LilypadHopGameletScreen(
             },
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 14.dp, start = 40.dp)
+                .padding(top = 14.dp, start = 240.dp)
                 .size(72.dp),
         ) {
             DragonflyArtwork(

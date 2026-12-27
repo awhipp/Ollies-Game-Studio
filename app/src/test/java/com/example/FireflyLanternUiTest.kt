@@ -81,7 +81,8 @@ class FireflyLanternUiTest {
                 viewModel.lockCurrentGamelet()
             }
             composeTestRule.mainClock.advanceTimeBy(500L)
-            val unlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+            composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+            val toggleBounds = composeTestRule.onNodeWithTag("stage_header_toggle_button").getUnclippedBoundsInRoot()
             listOf(
                 "fireflies_lantern",
                 "fireflies_count_badge",
@@ -90,8 +91,13 @@ class FireflyLanternUiTest {
                 "fireflies_scenery_reeds",
             ).forEach { tag ->
                 val bounds = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-                assertFalse("Unlock ($unlock) must not overlap $tag ($bounds)", unlock.overlaps(bounds))
+                assertFalse("Header toggle ($toggleBounds) must not overlap $tag ($bounds)", toggleBounds.overlaps(bounds))
             }
+            composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+            composeTestRule.mainClock.advanceTimeBy(400L)
+            val overlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
+            val unlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+            assertTrue("Expected unlock ($unlock) inside overlay ($overlay)", unlock.bottom <= overlay.bottom)
         } finally {
             audioEngine.release()
         }

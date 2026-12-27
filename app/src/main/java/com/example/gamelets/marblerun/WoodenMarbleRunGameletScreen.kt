@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -137,8 +138,9 @@ fun WoodenMarbleRunGameletScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .clipToBounds()
             .background(Brush.verticalGradient(colors = listOf(ToyCedarSoft, WarmSandSurface)))
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 48.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Control bar: Drop, Switch, Marble style pickers (mix-and-match), Pour Again, Bell Counter

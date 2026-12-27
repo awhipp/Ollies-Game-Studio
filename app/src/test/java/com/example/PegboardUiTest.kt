@@ -73,11 +73,25 @@ class PegboardUiTest {
                 viewModel.lockCurrentGamelet()
             }
             composeTestRule.waitForIdle()
-            val unlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
-            listOf("pegboard_pattern_blank", "pegboard_undo", "pegboard_clear").forEach { tag ->
+            composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+            val toggleBounds = composeTestRule.onNodeWithTag("stage_header_toggle_button").getUnclippedBoundsInRoot()
+            listOf(
+                "pegboard_pattern_blank",
+                "pegboard_pattern_heart",
+                "pegboard_pattern_sun",
+                "pegboard_pattern_boat",
+                "pegboard_pattern_flower",
+                "pegboard_undo",
+                "pegboard_clear",
+            ).forEach { tag ->
                 val bounds = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-                assertFalse("Unlock ($unlock) must not overlap $tag ($bounds)", unlock.overlaps(bounds))
+                assertFalse("Header toggle ($toggleBounds) must not overlap $tag ($bounds)", toggleBounds.overlaps(bounds))
             }
+            composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+            composeTestRule.waitForIdle()
+            val overlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
+            val unlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+            assertTrue("Expected unlock ($unlock) inside overlay ($overlay)", unlock.bottom <= overlay.bottom)
         } finally {
             audioEngine.release()
         }

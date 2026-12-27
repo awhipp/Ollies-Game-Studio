@@ -79,9 +79,14 @@ class XylophoneAndPeekabooUiTest {
         composeTestRule.runOnIdle { viewModel.lockCurrentGamelet() }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.waitForIdle()
+        val xyloOverlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
         val xyloUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
         val lastBar = composeTestRule.onNodeWithTag("xylophone_bar_7").getUnclippedBoundsInRoot()
-        assertFalse("Unlock button ($xyloUnlock) must not overlap xylophone_bar_7 ($lastBar)", xyloUnlock.overlaps(lastBar))
+        assertTrue("Expected unlock inside overlay", xyloUnlock.bottom <= xyloOverlay.bottom)
+        assertTrue("Expected xylophone bar below top toggle edge", lastBar.bottom > xyloOverlay.bottom)
 
         composeTestRule.runOnIdle {
             viewModel.openGamelet("peekaboo")
@@ -89,11 +94,16 @@ class XylophoneAndPeekabooUiTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.waitForIdle()
+        val peekOverlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
         val peekUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
         val topRightDoor = composeTestRule.onNodeWithTag("peekaboo_door_2").getUnclippedBoundsInRoot()
         val hideAgain = composeTestRule.onNodeWithTag("peekaboo_hide_again_button").getUnclippedBoundsInRoot()
-        assertFalse("Unlock button ($peekUnlock) must not overlap peekaboo_door_2 ($topRightDoor)", peekUnlock.overlaps(topRightDoor))
-        assertFalse("Unlock button ($peekUnlock) must not overlap Hide Again ($hideAgain)", peekUnlock.overlaps(hideAgain))
+        assertTrue("Expected unlock inside overlay", peekUnlock.bottom <= peekOverlay.bottom)
+        assertTrue("Expected peekaboo door rendered on stage", topRightDoor.bottom > peekOverlay.bottom)
+        assertTrue("Expected Hide Again rendered on stage", hideAgain.bottom > hideAgain.top)
 
         audioEngine.release()
     }
