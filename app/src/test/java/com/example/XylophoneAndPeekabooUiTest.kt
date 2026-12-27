@@ -46,7 +46,7 @@ class XylophoneAndPeekabooUiTest {
             }
         }
 
-        // Symmetrical 3x3 hub shows all 9 gamelets simultaneously
+        // Compact 3x4 hub shows all 11 gamelets simultaneously on 1280x800
         listOf(
             "coloring",
             "animals",
@@ -57,6 +57,8 @@ class XylophoneAndPeekabooUiTest {
             "bubbles",
             "blocks",
             "countingjar",
+            "popup",
+            "garden",
         ).forEach { id ->
             composeTestRule.onNodeWithTag("gamelet_card_$id").assertIsDisplayed()
         }

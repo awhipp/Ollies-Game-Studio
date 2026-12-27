@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -132,7 +133,7 @@ fun ColoringGameletScreen(
     val strokes = remember { mutableStateListOf<DrawnStroke>() }
     val activePoints = remember { mutableStateListOf<Offset>() }
     var activeStrokeColor by remember { mutableStateOf(CrayonChoices.first().color) }
-    var activeStrokePx by remember { mutableStateOf(with(density) { BrushPreset.SMALL.strokeDp.toPx() }) }
+    var activeStrokePx by remember { mutableFloatStateOf(with(density) { BrushPreset.SMALL.strokeDp.toPx() }) }
 
     val canvasDescription = stringResource(R.string.coloring_canvas_description)
     val eraserLabel = stringResource(R.string.coloring_eraser)

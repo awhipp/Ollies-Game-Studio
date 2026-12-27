@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -178,7 +179,11 @@ fun BubblePopGameletScreen(
     }
 
     val playfieldDescription = stringResource(R.string.bubbles_playfield_description)
-    val countDescription = stringResource(R.string.bubbles_count_description, simState.popCount)
+    val countDescription = pluralStringResource(
+        R.plurals.bubbles_count_description,
+        simState.popCount,
+        simState.popCount,
+    )
 
     Box(
         modifier = modifier

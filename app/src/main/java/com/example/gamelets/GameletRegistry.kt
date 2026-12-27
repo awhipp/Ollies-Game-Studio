@@ -19,6 +19,8 @@ import com.example.gamelets.bubbles.BubblePopGameletScreen
 import com.example.gamelets.coloring.ColoringGameletScreen
 import com.example.gamelets.countingjar.CountingJarBadgeIllustration
 import com.example.gamelets.countingjar.CountingJarGameletScreen
+import com.example.gamelets.garden.GardenBadgeIllustration
+import com.example.gamelets.garden.GardenGameletScreen
 import com.example.gamelets.learn.AnimalIllustration
 import com.example.gamelets.learn.AnimalsGameletScreen
 import com.example.gamelets.learn.ColorsGameletScreen
@@ -27,6 +29,8 @@ import com.example.gamelets.learn.ShapeIllustration
 import com.example.gamelets.learn.ShapesGameletScreen
 import com.example.gamelets.peekaboo.PeekabooBadgeIllustration
 import com.example.gamelets.peekaboo.PeekabooGameletScreen
+import com.example.gamelets.popup.PopupToyBadgeIllustration
+import com.example.gamelets.popup.PopupToyGameletScreen
 import com.example.gamelets.xylophone.XylophoneBadgeIllustration
 import com.example.gamelets.xylophone.XylophoneGameletScreen
 import com.example.ui.theme.InkNavy
@@ -39,6 +43,12 @@ import com.example.ui.theme.ToyBrownSoft
 import com.example.ui.theme.ToyCoral
 import com.example.ui.theme.ToyCoralDeep
 import com.example.ui.theme.ToyCoralSoft
+import com.example.ui.theme.ToyIndigo
+import com.example.ui.theme.ToyIndigoDeep
+import com.example.ui.theme.ToyIndigoSoft
+import com.example.ui.theme.ToyLime
+import com.example.ui.theme.ToyLimeDeep
+import com.example.ui.theme.ToyLimeSoft
 import com.example.ui.theme.ToyMeadow
 import com.example.ui.theme.ToyMeadowDeep
 import com.example.ui.theme.ToyMeadowSoft
@@ -171,6 +181,27 @@ object GameletRegistry {
             contentColor = InkNavy,
             badgeContent = { mod -> CountingJarBadgeIllustration(mod) },
             content = { audio -> CountingJarGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "popup",
+            titleRes = R.string.gamelet_popup_title,
+            subtitleRes = R.string.gamelet_popup_subtitle,
+            primaryColor = ToyIndigo,
+            shadowColor = ToyIndigoDeep,
+            softBgColor = ToyIndigoSoft,
+            badgeContent = { mod -> PopupToyBadgeIllustration(mod) },
+            content = { audio -> PopupToyGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "garden",
+            titleRes = R.string.gamelet_garden_title,
+            subtitleRes = R.string.gamelet_garden_subtitle,
+            primaryColor = ToyLime,
+            shadowColor = ToyLimeDeep,
+            softBgColor = ToyLimeSoft,
+            contentColor = InkNavy,
+            badgeContent = { mod -> GardenBadgeIllustration(mod) },
+            content = { audio -> GardenGameletScreen(audio = audio) },
         ),
     )
 
