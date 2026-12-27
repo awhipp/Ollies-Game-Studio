@@ -240,14 +240,14 @@ private fun GameletHubCard(
                     text = stringResource(gamelet.titleRes),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = PaperWhite,
+                    color = gamelet.contentColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(gamelet.subtitleRes),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = PaperWhite.copy(alpha = 0.92f),
+                    color = gamelet.contentColor.copy(alpha = 0.90f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 6.dp),

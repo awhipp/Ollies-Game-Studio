@@ -12,7 +12,13 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.example.R
+import com.example.gamelets.blocks.BlockTowerBadgeIllustration
+import com.example.gamelets.blocks.BlockTowerGameletScreen
+import com.example.gamelets.bubbles.BubblePopBadgeIllustration
+import com.example.gamelets.bubbles.BubblePopGameletScreen
 import com.example.gamelets.coloring.ColoringGameletScreen
+import com.example.gamelets.countingjar.CountingJarBadgeIllustration
+import com.example.gamelets.countingjar.CountingJarGameletScreen
 import com.example.gamelets.learn.AnimalIllustration
 import com.example.gamelets.learn.AnimalsGameletScreen
 import com.example.gamelets.learn.ColorsGameletScreen
@@ -27,6 +33,9 @@ import com.example.ui.theme.InkNavy
 import com.example.ui.theme.ToyBerry
 import com.example.ui.theme.ToyBerryDeep
 import com.example.ui.theme.ToyBerrySoft
+import com.example.ui.theme.ToyBrown
+import com.example.ui.theme.ToyBrownDeep
+import com.example.ui.theme.ToyBrownSoft
 import com.example.ui.theme.ToyCoral
 import com.example.ui.theme.ToyCoralDeep
 import com.example.ui.theme.ToyCoralSoft
@@ -36,10 +45,15 @@ import com.example.ui.theme.ToyMeadowSoft
 import com.example.ui.theme.ToyOrange
 import com.example.ui.theme.ToyOrangeDeep
 import com.example.ui.theme.ToyOrangeSoft
+import com.example.ui.theme.ToyPink
+import com.example.ui.theme.ToyPinkDeep
+import com.example.ui.theme.ToyPinkSoft
 import com.example.ui.theme.ToySky
 import com.example.ui.theme.ToySkyDeep
 import com.example.ui.theme.ToySkySoft
 import com.example.ui.theme.ToySun
+import com.example.ui.theme.ToySunDeep
+import com.example.ui.theme.ToySunSoft
 import com.example.ui.theme.ToyTeal
 import com.example.ui.theme.ToyTealDeep
 import com.example.ui.theme.ToyTealSoft
@@ -126,6 +140,37 @@ object GameletRegistry {
             softBgColor = ToyOrangeSoft,
             badgeContent = { mod -> PeekabooBadgeIllustration(mod) },
             content = { audio -> PeekabooGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "bubbles",
+            titleRes = R.string.gamelet_bubbles_title,
+            subtitleRes = R.string.gamelet_bubbles_subtitle,
+            primaryColor = ToyPink,
+            shadowColor = ToyPinkDeep,
+            softBgColor = ToyPinkSoft,
+            badgeContent = { mod -> BubblePopBadgeIllustration(mod) },
+            content = { audio -> BubblePopGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "blocks",
+            titleRes = R.string.gamelet_blocks_title,
+            subtitleRes = R.string.gamelet_blocks_subtitle,
+            primaryColor = ToyBrown,
+            shadowColor = ToyBrownDeep,
+            softBgColor = ToyBrownSoft,
+            badgeContent = { mod -> BlockTowerBadgeIllustration(mod) },
+            content = { audio -> BlockTowerGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "countingjar",
+            titleRes = R.string.gamelet_countingjar_title,
+            subtitleRes = R.string.gamelet_countingjar_subtitle,
+            primaryColor = ToySun,
+            shadowColor = ToySunDeep,
+            softBgColor = ToySunSoft,
+            contentColor = InkNavy,
+            badgeContent = { mod -> CountingJarBadgeIllustration(mod) },
+            content = { audio -> CountingJarGameletScreen(audio = audio) },
         ),
     )
 

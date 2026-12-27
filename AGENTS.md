@@ -34,6 +34,9 @@ Keep these non-negotiable guardrails intact for every change:
 | `app/src/main/java/com/example/gamelets/learn/` | Animal Friends, Color Splash, Shape Playground, and reusable `TapToLearnGrid.kt`. |
 | `app/src/main/java/com/example/gamelets/xylophone/` | Rainbow Xylophone screen, pure-Kotlin hit-testing/glissando tracker, and hub badge. |
 | `app/src/main/java/com/example/gamelets/peekaboo/` | Peek-a-Boo Doors hide-and-seek screen, shuffle/reveal state logic, and hiding-spot illustrations. |
+| `app/src/main/java/com/example/gamelets/bubbles/` | Bubble Pop sensory play screen, pure-Kotlin bubble drift/sway/giant-split simulation, and hub badge. |
+| `app/src/main/java/com/example/gamelets/blocks/` | Block Tower build-and-topple screen, pure-Kotlin stacking/crash kinematics, and hub badge. |
+| `app/src/main/java/com/example/gamelets/countingjar/` | Counting Jar 1–10 drop-and-count screen, pure-Kotlin slots/bounce/explicit-dump state, and hub badge. |
 | `app/src/main/res/values/strings.xml` | All user-facing and spoken labels. |
 | `app/src/test/` | JVM unit tests and Robolectric tests (`robolectric.properties` pins `sdk=36`). |
 | `gradle/libs.versions.toml` | Centralized dependency and plugin version catalog. |

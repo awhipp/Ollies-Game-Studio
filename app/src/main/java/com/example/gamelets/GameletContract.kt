@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.example.audio.SoundEffect
+import com.example.ui.theme.PaperWhite
 
 /**
  * Audio interface injected into every gamelet so future gamelets inherit
@@ -30,6 +31,7 @@ data class GameletDefinition(
     val primaryColor: Color,
     val shadowColor: Color,
     val softBgColor: Color,
+    val contentColor: Color = PaperWhite,
     val badgeContent: @Composable (Modifier) -> Unit,
     val content: @Composable (audio: GameletAudioCallbacks) -> Unit,
 )
