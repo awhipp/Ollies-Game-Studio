@@ -45,6 +45,8 @@ import com.example.gamelets.peekaboo.PeekabooBadgeIllustration
 import com.example.gamelets.peekaboo.PeekabooGameletScreen
 import com.example.gamelets.popup.PopupToyBadgeIllustration
 import com.example.gamelets.popup.PopupToyGameletScreen
+import com.example.gamelets.shapetrain.ShapeSorterTrainGameletScreen
+import com.example.gamelets.shapetrain.ShapeTrainBadgeIllustration
 import com.example.gamelets.sillyface.SillyFaceBadgeIllustration
 import com.example.gamelets.sillyface.SillyFaceGameletScreen
 import com.example.gamelets.stickers.StickerBadgeIllustration
@@ -87,6 +89,9 @@ import com.example.ui.theme.ToyLilypadSoft
 import com.example.ui.theme.ToyLime
 import com.example.ui.theme.ToyLimeDeep
 import com.example.ui.theme.ToyLimeSoft
+import com.example.ui.theme.ToyMarigold
+import com.example.ui.theme.ToyMarigoldDeep
+import com.example.ui.theme.ToyMarigoldSoft
 import com.example.ui.theme.ToyMeadow
 import com.example.ui.theme.ToyMeadowDeep
 import com.example.ui.theme.ToyMeadowSoft
@@ -374,6 +379,18 @@ object GameletRegistry {
             softBgColor = ToyLilypadSoft,
             badgeContent = { mod -> LilypadHopBadgeIllustration(mod) },
             content = { audio -> LilypadHopGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "shapetrain",
+            category = GameletCategory.LEARN,
+            titleRes = R.string.gamelet_shapetrain_title,
+            subtitleRes = R.string.gamelet_shapetrain_subtitle,
+            primaryColor = ToyMarigold,
+            shadowColor = ToyMarigoldDeep,
+            softBgColor = ToyMarigoldSoft,
+            contentColor = InkNavy,
+            badgeContent = { mod -> ShapeTrainBadgeIllustration(mod) },
+            content = { audio -> ShapeSorterTrainGameletScreen(audio = audio) },
         ),
     )
 

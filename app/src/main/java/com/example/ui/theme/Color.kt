@@ -98,5 +98,9 @@ val ToyLilypad = Color(0xFF1E7E5A)
 val ToyLilypadDeep = Color(0xFF13593E)
 val ToyLilypadSoft = Color(0xFFDDF5EB)
 
+val ToyMarigold = Color(0xFFFFB703)
+val ToyMarigoldDeep = Color(0xFFD69300)
+val ToyMarigoldSoft = Color(0xFFFFF3CC)
+
 val ToyCharcoal = Color(0xFF2E3440)
 val ToyCharcoalDeep = Color(0xFF1A1E26)
