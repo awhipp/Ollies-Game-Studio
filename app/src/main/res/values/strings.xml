@@ -259,4 +259,22 @@
     <string name="sillyface_reset_button">Reset</string>
     <string name="sillyface_character_description">Silly face character. Tap to tickle and bounce!</string>
     <string name="sillyface_category_description">%1$s: %2$s. Tap to change!</string>
+
+    <!-- Feed the Hungry Friend strings -->
+    <string name="gamelet_feedfriend_title">Feed the Friend</string>
+    <string name="gamelet_feedfriend_subtitle">Feed bright snacks to a hungry dino</string>
+    <string name="feedfriend_snack_apple">Apple</string>
+    <string name="feedfriend_snack_banana">Banana</string>
+    <string name="feedfriend_snack_carrot">Carrot</string>
+    <string name="feedfriend_snack_broccoli">Broccoli</string>
+    <string name="feedfriend_snack_watermelon">Watermelon</string>
+    <string name="feedfriend_snack_cookie">Cookie</string>
+    <string name="feedfriend_snack_strawberry">Strawberry</string>
+    <string name="feedfriend_friend_description">Hungry friendly dino waiting for a snack</string>
+    <string name="feedfriend_mouth_description">Dino mouth target. Drop or tap a snack to feed!</string>
+    <string name="feedfriend_snack_description">%1$s snack. Tap or drag to Dino\'s mouth!</string>
+    <plurals name="feedfriend_fed_counter_description">
+        <item quantity="one">Fed 1 snack</item>
+        <item quantity="other">Fed %1$d snacks</item>
+    </plurals>
 </resources>

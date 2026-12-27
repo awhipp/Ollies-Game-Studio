@@ -19,6 +19,8 @@ import com.example.gamelets.bubbles.BubblePopGameletScreen
 import com.example.gamelets.coloring.ColoringGameletScreen
 import com.example.gamelets.countingjar.CountingJarBadgeIllustration
 import com.example.gamelets.countingjar.CountingJarGameletScreen
+import com.example.gamelets.feedfriend.FeedFriendBadgeIllustration
+import com.example.gamelets.feedfriend.FeedFriendGameletScreen
 import com.example.gamelets.garden.GardenBadgeIllustration
 import com.example.gamelets.garden.GardenGameletScreen
 import com.example.gamelets.learn.AnimalIllustration
@@ -59,6 +61,9 @@ import com.example.ui.theme.ToyCobaltSoft
 import com.example.ui.theme.ToyCoral
 import com.example.ui.theme.ToyCoralDeep
 import com.example.ui.theme.ToyCoralSoft
+import com.example.ui.theme.ToyEmerald
+import com.example.ui.theme.ToyEmeraldDeep
+import com.example.ui.theme.ToyEmeraldSoft
 import com.example.ui.theme.ToyIndigo
 import com.example.ui.theme.ToyIndigoDeep
 import com.example.ui.theme.ToyIndigoSoft
@@ -277,6 +282,16 @@ object GameletRegistry {
             softBgColor = ToyTangerineSoft,
             badgeContent = { mod -> SillyFaceBadgeIllustration(mod) },
             content = { audio -> SillyFaceGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "feedfriend",
+            titleRes = R.string.gamelet_feedfriend_title,
+            subtitleRes = R.string.gamelet_feedfriend_subtitle,
+            primaryColor = ToyEmerald,
+            shadowColor = ToyEmeraldDeep,
+            softBgColor = ToyEmeraldSoft,
+            badgeContent = { mod -> FeedFriendBadgeIllustration(mod) },
+            content = { audio -> FeedFriendGameletScreen(audio = audio) },
         ),
     )
 

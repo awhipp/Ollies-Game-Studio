@@ -30,6 +30,7 @@ enum class SoundEffect {
     BUS_HONK,
     FIRE_TRUCK_BELL,
     CROSSING_DING,
+    CHOMP,
 }
 
 /**
@@ -71,6 +72,7 @@ class PlayfulSoundSynth {
         SoundEffect.BUS_HONK,
         SoundEffect.FIRE_TRUCK_BELL,
         SoundEffect.CROSSING_DING,
+        SoundEffect.CHOMP,
     )
     private val effectBuffers: Map<SoundEffect, ShortArray> = SoundEffect.entries.associateWith { effect ->
         synthesizeEffectPcm(effect)
@@ -170,6 +172,7 @@ class PlayfulSoundSynth {
         SoundEffect.BUS_HONK,
         SoundEffect.FIRE_TRUCK_BELL,
         SoundEffect.CROSSING_DING -> synthesizeVehicleSfxPcm(effect, SAMPLE_RATE)
+        SoundEffect.CHOMP -> synthesizeChompPcm(SAMPLE_RATE)
     }
 
     fun release() {
@@ -578,6 +581,42 @@ private fun synthCrossingDing(sampleRate: Int): ShortArray {
     return concatPcmWithGap(
         parts = listOf(chime(140, 987.77), chime(185, 987.77)),
         gapMs = 95,
+        sampleRate = sampleRate,
+    )
+}
+
+/**
+ * Generates a playful, toddler-friendly double "nom-chomp!" sound effect using
+ * warm filtered noise crunches paired with a gentle resonant bite pop.
+ */
+internal fun synthesizeChompPcm(
+    sampleRate: Int = 22050,
+): ShortArray {
+    val rng = Random(416)
+    fun singleCrunch(durationMs: Int, startHz: Double, endHz: Double): ShortArray {
+        val count = (sampleRate * durationMs) / 1000
+        val out = ShortArray(count)
+        var filtered = 0.0
+        var phase = 0.0
+        for (i in 0 until count) {
+            val p = i.toDouble() / count.coerceAtLeast(1)
+            val env = sin(PI * p) * exp(-p * 1.4)
+            val freq = startHz + (endHz - startHz) * p
+            phase += 2.0 * PI * freq / sampleRate
+            val pop = sin(phase) * 0.42
+            val rawNoise = rng.nextDouble(-1.0, 1.0)
+            filtered = filtered * 0.65 + rawNoise * 0.35
+            out[i] = ((pop + filtered * 0.56) * env * 0.78).toSafeShort()
+        }
+        return out
+    }
+
+    return concatPcmWithGap(
+        parts = listOf(
+            singleCrunch(durationMs = 82, startHz = 290.0, endHz = 135.0),
+            singleCrunch(durationMs = 90, startHz = 330.0, endHz = 145.0),
+        ),
+        gapMs = 55,
         sampleRate = sampleRate,
     )
 }
