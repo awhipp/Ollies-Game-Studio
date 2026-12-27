@@ -317,4 +317,17 @@
     <string name="hub_empty_recent_hint">Pick any game to start playing.</string>
     <string name="hub_favorite_add_description">Add %1$s to favorites</string>
     <string name="hub_favorite_remove_description">Remove %1$s from favorites</string>
+
+    <!-- Firefly Lantern strings -->
+    <string name="gamelet_fireflies_title">Firefly Lantern</string>
+    <string name="gamelet_fireflies_subtitle">Catch glowing fireflies &amp; count endlessly</string>
+    <string name="fireflies_playfield_description">Dusk meadow. Tap glowing fireflies to catch them in the lantern!</string>
+    <string name="fireflies_lantern_description">Glass lantern. Tap to gently release the fireflies!</string>
+    <string name="fireflies_scenery_moon_description">Smiling moon. Tap for a soft chime!</string>
+    <string name="fireflies_scenery_owl_description">Sleepy owl. Tap for a soft chime!</string>
+    <string name="fireflies_scenery_reeds_description">Meadow reeds. Tap for a soft chime!</string>
+    <plurals name="fireflies_count_description">
+        <item quantity="one">Caught 1 firefly</item>
+        <item quantity="other">Caught %1$d fireflies</item>
+    </plurals>
 </resources>
