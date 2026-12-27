@@ -194,14 +194,19 @@ class StickersAndMiniTownUiTest {
         assertTrue(fakeAudio.effects.contains(SoundEffect.FIRE_TRUCK_BELL))
         assertEquals(listOf("Bus", "Fire Truck"), fakeAudio.spokenPrompts)
 
-        // Go!, Honk!, Cruise, and direct vehicle tap emit zero extra spokenPrompts
+        // Go!, Honk!, Cruise, and direct vehicle tap emit zero extra spokenPrompts and play vehicle SFX
         val promptsAfterSwitch = fakeAudio.spokenPrompts.size
+        val bellsBeforeActions = fakeAudio.effects.count { it == SoundEffect.FIRE_TRUCK_BELL }
         composeTestRule.onNodeWithTag("minitown_go_button").performClick()
         composeTestRule.onNodeWithTag("minitown_honk_button").performClick()
         composeTestRule.onNodeWithTag("minitown_cruise_toggle").performClick()
         composeTestRule.onNodeWithTag("minitown_vehicle_sprite").performClick()
         composeTestRule.mainClock.advanceTimeBy(600L)
         assertEquals(promptsAfterSwitch, fakeAudio.spokenPrompts.size)
+        assertEquals(
+            bellsBeforeActions + 3,
+            fakeAudio.effects.count { it == SoundEffect.FIRE_TRUCK_BELL },
+        )
         assertTrue(fakeAudio.effects.contains(SoundEffect.POP))
 
         // Non-animal scenery emits SFX only

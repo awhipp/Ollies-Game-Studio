@@ -141,8 +141,9 @@ fun BlockTowerGameletScreen(
     var playfieldSize by remember { mutableStateOf(IntSize.Zero) }
     var lastClackTimeMs by remember { mutableLongStateOf(0L) }
 
-    val handleDrop by rememberUpdatedState<() -> Unit> {
-        val result = dropPendingBlock(state)
+    val handleDrop by rememberUpdatedState<(Float?) -> Unit> { targetXUnits ->
+        val aimedState = if (targetXUnits != null) movePendingBlock(state, targetXUnits) else state
+        val result = dropPendingBlock(aimedState)
         state = result.nextState
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         audio.playEffect(SoundEffect.BLOCK_DROP)
@@ -233,7 +234,7 @@ fun BlockTowerGameletScreen(
                     contentDescription = playfieldDesc
                     role = Role.Button
                     onClick(label = playfieldDesc) {
-                        handleDrop()
+                        handleDrop(null)
                         true
                     }
                 }
@@ -248,21 +249,25 @@ fun BlockTowerGameletScreen(
 
                         val downXUnits = (down.position.x - centerX) / unitPx
                         val downYUnits = (floorY - down.position.y) / unitPx
-                        val startedOnTower = state.blocks.isNotEmpty() &&
-                            downYUnits in 0f..(state.towerHeightUnits + 0.5f)
+                        val startedOnTower = isPointOnTower(
+                            blocks = state.blocks,
+                            xUnits = downXUnits,
+                            yUnits = downYUnits,
+                            towerHeightUnits = state.towerHeightUnits,
+                        )
 
                         if (!startedOnTower) {
                             state = movePendingBlock(state, downXUnits)
                         }
 
+                        var aimXUnits = downXUnits
                         var totalDragX = 0f
                         var totalAbsDrag = 0f
                         var swipedTower = false
                         while (true) {
                             val event = awaitPointerEvent()
-                            val active = event.changes.filter { it.pressed }
-                            if (active.isEmpty()) break
-                            val lead = active.first()
+                            val lead = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!lead.pressed) break
                             val delta = lead.positionChange()
                             totalDragX += delta.x
                             totalAbsDrag += abs(delta.x) + abs(delta.y)
@@ -271,15 +276,14 @@ fun BlockTowerGameletScreen(
                                 swipedTower = true
                                 handleCrash(sign(totalDragX), downYUnits)
                             } else if (!startedOnTower && totalAbsDrag >= dragAimSlopPx) {
-                                val aimXUnits = (lead.position.x - centerX) / unitPx
+                                aimXUnits = (lead.position.x - centerX) / unitPx
                                 state = movePendingBlock(state, aimXUnits)
                             }
-                            active.forEach { it.consume() }
+                            lead.consume()
                         }
 
                         if (!swipedTower && (!startedOnTower || totalAbsDrag < dragAimSlopPx)) {
-                            state = movePendingBlock(state, downXUnits)
-                            handleDrop()
+                            handleDrop(if (startedOnTower) downXUnits else aimXUnits)
                         }
                     }
                 },
@@ -450,7 +454,7 @@ fun BlockTowerGameletScreen(
 
             ToyPillButton(
                 text = stringResource(R.string.blocks_drop_button),
-                onClick = { handleDrop() },
+                onClick = { handleDrop(null) },
                 backgroundColor = ToyMeadow,
                 shadowColor = ToyMeadowDeep,
                 icon = Icons.Rounded.ArrowDownward,

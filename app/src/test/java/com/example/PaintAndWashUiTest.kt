@@ -95,7 +95,7 @@ class PaintAndWashUiTest {
     }
 
     @Test
-    fun paintByColor_fillsWithColorSpeech_andUndoClearAreSfxOnly() {
+    fun paintByColor_speaksColorOnSwatchOnly_playsNoteOnFill_andUndoClearAreSfxOnly() {
         val fakeAudio = RecordingAudioCallbacks()
         composeTestRule.setContent {
             OlliesStudioTheme {
@@ -108,11 +108,12 @@ class PaintAndWashUiTest {
         assertEquals(listOf("Blue" to 5), fakeAudio.spokenItems)
         assertTrue(fakeAudio.spokenPrompts.isEmpty())
 
-        // Tapping center of Dino canvas hits body segment and speaks selected color
+        // Tapping center of Dino canvas fills with Blue using marimba note only (no repeated speech)
         composeTestRule.onNodeWithTag("paintbycolor_canvas").performTouchInput { click(center) }
         composeTestRule.waitForIdle()
-        assertEquals(2, fakeAudio.spokenItems.size)
-        assertEquals("Blue", fakeAudio.spokenItems.last().first)
+        assertEquals(1, fakeAudio.spokenItems.size)
+        assertEquals(listOf(5), fakeAudio.notes)
+        assertTrue(fakeAudio.spokenPrompts.isEmpty())
 
         // Switching template speaks bare template name
         composeTestRule.onNodeWithTag("paintbycolor_template_rainbow").performClick()

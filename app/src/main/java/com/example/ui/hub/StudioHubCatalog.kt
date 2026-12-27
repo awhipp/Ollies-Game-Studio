@@ -116,3 +116,38 @@ fun groupGameletsByCategory(
     val matching = gamelets.filter { it.category == category }
     if (matching.isEmpty()) null else GameletSection(category = category, gamelets = matching)
 }
+
+/**
+ * Resolves a saved scroll anchor key (or fallback item index) against the
+ * current ordered item keys for [filter], safely handling insertions such as
+ * the Recently Played strip appearing on first gamelet launch.
+ */
+fun resolveHubScrollIndex(
+    gamelets: List<GameletDefinition>,
+    filter: HubFilter,
+    favoriteIds: Set<String>,
+    recentIds: List<String>,
+    anchorKey: String?,
+    fallbackIndex: Int,
+): Int {
+    val keys = when (filter) {
+        HubFilter.All -> buildList {
+            if (resolveRecentGamelets(gamelets, recentIds).isNotEmpty()) {
+                add("hub_recent_strip_section")
+            }
+            groupGameletsByCategory(gamelets).forEach { section ->
+                add("section_${section.category.id}")
+                section.gamelets.forEach { add(it.id) }
+            }
+        }
+        HubFilter.Favorites -> filterHubGamelets(gamelets, filter, favoriteIds, recentIds).map { it.id }
+        HubFilter.Recent -> filterHubGamelets(gamelets, filter, favoriteIds, recentIds).map { it.id }
+        is HubFilter.Category -> filterHubGamelets(gamelets, filter, favoriteIds, recentIds).map { it.id }
+    }
+    if (keys.isEmpty()) return 0
+    if (anchorKey != null) {
+        val matched = keys.indexOf(anchorKey)
+        if (matched >= 0) return matched
+    }
+    return fallbackIndex.coerceIn(0, keys.lastIndex)
+}

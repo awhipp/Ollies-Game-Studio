@@ -3,12 +3,14 @@ package com.example
 import com.example.gamelets.countingjar.DropJarOutcome
 import com.example.gamelets.countingjar.JAR_ASPECT_RATIO
 import com.example.gamelets.countingjar.JAR_DUMP_DURATION_SEC
+import com.example.gamelets.countingjar.JAR_ITEM_RADIUS_FRAC
+import com.example.gamelets.countingjar.JAR_TEN_FRAME_COUNT
 import com.example.gamelets.countingjar.JarItemTheme
 import com.example.gamelets.countingjar.JarPhase
-import com.example.gamelets.countingjar.MAX_JAR_COUNT
 import com.example.gamelets.countingjar.createInitialCountingJarState
 import com.example.gamelets.countingjar.dropJarItem
 import com.example.gamelets.countingjar.dumpJar
+import com.example.gamelets.countingjar.radiusFracForItemCount
 import com.example.gamelets.countingjar.selectJarTheme
 import com.example.gamelets.countingjar.stepCountingJar
 import org.junit.Assert.assertEquals
@@ -47,10 +49,10 @@ class CountingJarStateTest {
     }
 
     @Test
-    fun dropJarItem_fillsToTen_settlesPhysicallyWithoutOverlap_andStaysFull() {
+    fun dropJarItem_countsEndlesslyPastTen_shrinksItemsToFitWithoutOverlap_andCelebratesTens() {
         val random = Random(31)
         var state = createInitialCountingJarState()
-        for (expected in 1 until MAX_JAR_COUNT) {
+        for (expected in 1 until JAR_TEN_FRAME_COUNT) {
             val res = dropJarItem(state, random = random)
             assertEquals(DropJarOutcome.DROPPED, res.outcome)
             assertEquals(expected, res.newCount)
@@ -59,20 +61,35 @@ class CountingJarStateTest {
         }
 
         val tenth = dropJarItem(state, random = random)
-        assertEquals(DropJarOutcome.FILLED_TO_TEN, tenth.outcome)
-        assertEquals(MAX_JAR_COUNT, tenth.newCount)
+        assertEquals(DropJarOutcome.MILESTONE_TEN, tenth.outcome)
+        assertEquals(JAR_TEN_FRAME_COUNT, tenth.newCount)
         state = tenth.nextState
-        assertTrue(state.isFull)
+        assertTrue(state.isAtMilestone)
+        assertEquals(JAR_ITEM_RADIUS_FRAC, state.items.first().radiusFrac, 1e-5f)
 
-        repeat(100) { state = stepCountingJar(state, 0.03f) }
+        // Continue past 10 up to 25 items; all items remain inside jar and shrink cleanly
+        for (expected in 11..25) {
+            val res = dropJarItem(state, random = random)
+            val expectedOutcome = if (expected % 10 == 0) DropJarOutcome.MILESTONE_TEN else DropJarOutcome.DROPPED
+            assertEquals(expectedOutcome, res.outcome)
+            assertEquals(expected, res.newCount)
+            state = res.nextState
+            repeat(14) { state = stepCountingJar(state, 0.03f) }
+        }
+
+        repeat(80) { state = stepCountingJar(state, 0.03f) }
         assertEquals(JarPhase.FILLING, state.phase)
-        assertEquals(MAX_JAR_COUNT, state.count)
+        assertEquals(25, state.count)
+        assertEquals(25, state.items.size)
+        val expectedRadius = radiusFracForItemCount(25)
+        assertTrue("Expected shrunk radius < $JAR_ITEM_RADIUS_FRAC, got $expectedRadius", expectedRadius < JAR_ITEM_RADIUS_FRAC)
+        assertTrue(state.items.all { it.radiusFrac == expectedRadius })
 
-        // All 10 items remain inside the jar walls and separated cleanly
+        // All 25 shrunk items remain inside the jar walls and separated cleanly
         state.items.forEach { item ->
             assertFalse(item.xFrac.isNaN() || item.yFrac.isNaN())
-            assertTrue("Expected x in jar bounds, got ${item.xFrac}", item.xFrac in 0.08f..0.92f)
-            assertTrue("Expected y in jar bounds, got ${item.yFrac}", item.yFrac in -0.25f..0.96f)
+            assertTrue("Expected x in jar bounds, got ${item.xFrac}", item.xFrac in 0.05f..0.95f)
+            assertTrue("Expected y in jar bounds, got ${item.yFrac}", item.yFrac in -0.25f..0.98f)
         }
         for (i in state.items.indices) {
             for (j in i + 1 until state.items.size) {
@@ -85,10 +102,7 @@ class CountingJarStateTest {
                 )
             }
         }
-
-        val extra = dropJarItem(state, random = random)
-        assertEquals(DropJarOutcome.ALREADY_FULL, extra.outcome)
-        assertEquals(MAX_JAR_COUNT, extra.nextState.count)
+        assertEquals(2, state.celebrationTrigger)
     }
 
     @Test

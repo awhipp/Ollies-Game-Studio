@@ -3,6 +3,7 @@ package com.example.audio
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,6 +16,36 @@ import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
+
+internal interface StaticTrackHandle {
+    val state: Int
+    val playState: Int
+    fun write(samples: ShortArray, offset: Int, size: Int): Int
+    fun reloadStaticData(): Int
+    fun play()
+    fun stop()
+    fun release()
+}
+
+private class AndroidStaticTrackHandle(
+    private val track: AudioTrack,
+) : StaticTrackHandle {
+    override val state: Int
+        get() = track.state
+    override val playState: Int
+        get() = track.playState
+
+    override fun write(samples: ShortArray, offset: Int, size: Int): Int =
+        track.write(samples, offset, size)
+
+    override fun reloadStaticData(): Int = track.reloadStaticData()
+
+    override fun play() = track.play()
+
+    override fun stop() = track.stop()
+
+    override fun release() = track.release()
+}
 
 enum class SoundEffect {
     POP,
@@ -58,11 +89,22 @@ enum class DrumInstrument(val id: String) {
  * AudioFlinger mixer slots.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class PlayfulSoundSynth {
+class PlayfulSoundSynth internal constructor(
+    private val staticTrackFactory: (ShortArray) -> StaticTrackHandle?,
+    noteDispatcher: CoroutineDispatcher,
+    drumDispatcher: CoroutineDispatcher,
+    effectDispatcher: CoroutineDispatcher,
+) {
+    constructor() : this(
+        staticTrackFactory = { samples -> createAndroidStaticTrack(samples)?.let(::AndroidStaticTrackHandle) },
+        noteDispatcher = Dispatchers.IO.limitedParallelism(2),
+        drumDispatcher = Dispatchers.IO.limitedParallelism(MAX_CONCURRENT_DRUMS),
+        effectDispatcher = Dispatchers.IO.limitedParallelism(MAX_CONCURRENT_EFFECTS),
+    )
 
-    private val noteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(2))
-    private val drumScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(MAX_CONCURRENT_DRUMS))
-    private val effectScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(MAX_CONCURRENT_EFFECTS))
+    private val noteScope = CoroutineScope(SupervisorJob() + noteDispatcher)
+    private val drumScope = CoroutineScope(SupervisorJob() + drumDispatcher)
+    private val effectScope = CoroutineScope(SupervisorJob() + effectDispatcher)
 
     // C-major pentatonic scale (C5, D5, E5, G5, A5, C6, D6, E6, G6, A6)
     private val pentatonicHz = doubleArrayOf(
@@ -101,22 +143,22 @@ class PlayfulSoundSynth {
     }
     // Single lock guards lookup, allocation-on-miss, play/reload, and LRU eviction so eviction is race-free and deadlock-free.
     private val cachedEffectCacheLock = Any()
-    private val cachedEffectTracks: LinkedHashMap<SoundEffect, AudioTrack> =
+    private val cachedEffectTracks: LinkedHashMap<SoundEffect, StaticTrackHandle> =
         LinkedHashMap(16, 0.75f, true)
 
     private val drumBuffers: Array<ShortArray> = Array(DrumInstrument.entries.size) { index ->
         synthesizeDrumPcm(DrumInstrument.entries[index], SAMPLE_RATE)
     }
     // Fixed-size array indexed by ordinal is safe under per-slot locks (unlike LinkedHashMap).
-    private val drumTracks: Array<AudioTrack?> = arrayOfNulls(DrumInstrument.entries.size)
+    private val drumTracks: Array<StaticTrackHandle?> = arrayOfNulls(DrumInstrument.entries.size)
     private val drumLocks: Array<Any> = Array(DrumInstrument.entries.size) { Any() }
 
     private val noteBuffers: Array<ShortArray> = Array(pentatonicHz.size) { index ->
         synthesizeMarimba(freq = pentatonicHz[index], durationMs = NOTE_DURATION_MS, volume = 0.44)
     }
-    private val noteTracks: Array<AudioTrack?> = arrayOfNulls(pentatonicHz.size)
+    private val noteTracks: Array<StaticTrackHandle?> = arrayOfNulls(pentatonicHz.size)
     private val noteLocks: Array<Any> = Array(pentatonicHz.size) { Any() }
-    private val activeEffectTracks: MutableSet<AudioTrack> =
+    private val activeEffectTracks: MutableSet<StaticTrackHandle> =
         Collections.synchronizedSet(mutableSetOf())
 
     @Volatile
@@ -249,15 +291,16 @@ class PlayfulSoundSynth {
         toRelease.forEach { safeStopAndRelease(it) }
     }
 
-    private fun createInitializedStaticTrack(samples: ShortArray): AudioTrack? {
-        val track = createStaticTrack(samples) ?: return null
+    private fun createInitializedStaticTrack(samples: ShortArray): StaticTrackHandle? {
+        val track = staticTrackFactory(samples) ?: return null
         return try {
-            if (track.state != AudioTrack.STATE_INITIALIZED) {
+            // Fresh MODE_STATIC tracks start in STATE_NO_STATIC_DATA until write() finishes.
+            if (track.state == AudioTrack.STATE_UNINITIALIZED) {
                 safeStopAndRelease(track)
                 return null
             }
             val written = track.write(samples, 0, samples.size)
-            if (written < 0) {
+            if (written <= 0 || track.state != AudioTrack.STATE_INITIALIZED) {
                 safeStopAndRelease(track)
                 null
             } else {
@@ -278,8 +321,14 @@ class PlayfulSoundSynth {
                     if (existing.playState == AudioTrack.PLAYSTATE_PLAYING) {
                         existing.stop()
                     }
-                    existing.reloadStaticData()
-                    existing
+                    if (existing.reloadStaticData() == AudioTrack.SUCCESS) {
+                        existing
+                    } else {
+                        safeStopAndRelease(existing)
+                        createInitializedStaticTrack(samples).also {
+                            drumTracks[slot] = it
+                        }
+                    }
                 } else {
                     safeStopAndRelease(existing)
                     createInitializedStaticTrack(samples).also {
@@ -297,22 +346,30 @@ class PlayfulSoundSynth {
     }
 
     private fun playCachedEffect(effect: SoundEffect, samples: ShortArray) {
-        val toRelease = mutableListOf<AudioTrack>()
+        val toRelease = mutableListOf<StaticTrackHandle>()
         synchronized(cachedEffectCacheLock) {
             if (released) return
             try {
                 val existing = cachedEffectTracks[effect]
-                val track = if (existing != null && existing.state == AudioTrack.STATE_INITIALIZED) {
+                val reloaded = if (existing != null && existing.state == AudioTrack.STATE_INITIALIZED) {
                     if (existing.playState == AudioTrack.PLAYSTATE_PLAYING) {
                         existing.stop()
                     }
-                    existing.reloadStaticData()
-                    existing
+                    if (existing.reloadStaticData() == AudioTrack.SUCCESS) {
+                        existing
+                    } else {
+                        cachedEffectTracks.remove(effect)
+                        toRelease += existing
+                        null
+                    }
                 } else {
                     if (existing != null) {
                         cachedEffectTracks.remove(effect)
                         toRelease += existing
                     }
+                    null
+                }
+                val track = reloaded ?: run {
                     // Evict before allocating so live AudioTrack count stays strictly <= MAX_CACHED_EFFECT_TRACKS
                     val iterator = cachedEffectTracks.entries.iterator()
                     while (cachedEffectTracks.size >= MAX_CACHED_EFFECT_TRACKS && iterator.hasNext()) {
@@ -345,12 +402,17 @@ class PlayfulSoundSynth {
                     if (existing.playState == AudioTrack.PLAYSTATE_PLAYING) {
                         existing.stop()
                     }
-                    existing.reloadStaticData()
-                    existing
+                    if (existing.reloadStaticData() == AudioTrack.SUCCESS) {
+                        existing
+                    } else {
+                        safeStopAndRelease(existing)
+                        createInitializedStaticTrack(samples).also {
+                            noteTracks[slot] = it
+                        }
+                    }
                 } else {
                     safeStopAndRelease(existing)
-                    createStaticTrack(samples)?.also {
-                        it.write(samples, 0, samples.size)
+                    createInitializedStaticTrack(samples).also {
                         noteTracks[slot] = it
                     }
                 }
@@ -474,37 +536,9 @@ class PlayfulSoundSynth {
         return out
     }
 
-    private fun createStaticTrack(samples: ShortArray): AudioTrack? {
-        if (samples.isEmpty()) return null
-        val byteCount = samples.size * 2
-        val minBuf = AudioTrack.getMinBufferSize(
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_OUT_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-        ).coerceAtLeast(byteCount)
-
-        return AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(SAMPLE_RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .build(),
-            )
-            .setBufferSizeInBytes(minBuf)
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .build()
-    }
-
     private suspend fun playOneShotPcm(samples: ShortArray) {
         if (samples.isEmpty() || released) return
-        var track: AudioTrack? = null
+        var track: StaticTrackHandle? = null
         try {
             track = createInitializedStaticTrack(samples) ?: return
             val registered = synchronized(activeEffectTracks) {
@@ -533,7 +567,7 @@ class PlayfulSoundSynth {
         }
     }
 
-    private fun safeStopAndRelease(track: AudioTrack?) {
+    private fun safeStopAndRelease(track: StaticTrackHandle?) {
         if (track == null) return
         try {
             if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
@@ -545,12 +579,41 @@ class PlayfulSoundSynth {
     }
 
     companion object {
-        private const val SAMPLE_RATE = 22050
+        internal const val SAMPLE_RATE = 22050
         private const val NOTE_DURATION_MS = 280
         private const val MAX_CONCURRENT_EFFECTS = 4
         private const val MAX_CONCURRENT_DRUMS = 6
         private const val MAX_CACHED_EFFECT_TRACKS = 8
     }
+}
+
+private fun createAndroidStaticTrack(samples: ShortArray): AudioTrack? {
+    if (samples.isEmpty()) return null
+    val sampleRate = PlayfulSoundSynth.SAMPLE_RATE
+    val byteCount = samples.size * 2
+    val minBuf = AudioTrack.getMinBufferSize(
+        sampleRate,
+        AudioFormat.CHANNEL_OUT_MONO,
+        AudioFormat.ENCODING_PCM_16BIT,
+    ).coerceAtLeast(byteCount)
+
+    return AudioTrack.Builder()
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build(),
+        )
+        .setAudioFormat(
+            AudioFormat.Builder()
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(sampleRate)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build(),
+        )
+        .setBufferSizeInBytes(minBuf)
+        .setTransferMode(AudioTrack.MODE_STATIC)
+        .build()
 }
 
 /**

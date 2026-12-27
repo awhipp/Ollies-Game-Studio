@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,6 +47,9 @@ fun OlliesStudioApp(
     val resources = LocalResources.current
     val context = LocalContext.current
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var savedHubScrollIndex by rememberSaveable { mutableIntStateOf(0) }
+    var savedHubScrollOffset by rememberSaveable { mutableIntStateOf(0) }
+    var savedHubScrollAnchorKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Sync audio engine settings with parent toggles
     LaunchedEffect(uiState.soundEffectsEnabled) {
@@ -107,8 +112,19 @@ fun OlliesStudioApp(
                 selectedFilter = uiState.selectedHubFilter,
                 favoriteIds = uiState.favoriteGameletIds,
                 recentIds = uiState.recentGameletIds,
+                initialScrollIndex = savedHubScrollIndex,
+                initialScrollOffset = savedHubScrollOffset,
+                initialScrollAnchorKey = savedHubScrollAnchorKey,
+                onSaveScrollPosition = { index, offset, anchorKey ->
+                    savedHubScrollIndex = index
+                    savedHubScrollOffset = offset
+                    savedHubScrollAnchorKey = anchorKey
+                },
                 onSelectFilter = { filter ->
                     if (viewModel.selectHubFilter(filter)) {
+                        savedHubScrollIndex = 0
+                        savedHubScrollOffset = 0
+                        savedHubScrollAnchorKey = null
                         audioEngine.playEffect(SoundEffect.POP)
                     }
                 },

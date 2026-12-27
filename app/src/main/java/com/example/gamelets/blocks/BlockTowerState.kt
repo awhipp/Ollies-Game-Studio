@@ -302,3 +302,19 @@ fun resetTower(state: BlockTowerState): BlockTowerState =
         accumulatorSec = 0f,
         lastImpactSpeed = 0f,
     )
+
+/**
+ * Checks whether a touch point in tower-unit coordinates falls on or near the
+ * stacked tower (used to distinguish swipe-to-crash from aiming in open space).
+ */
+fun isPointOnTower(
+    blocks: List<TowerBlock>,
+    xUnits: Float,
+    yUnits: Float,
+    towerHeightUnits: Float,
+    horizontalPaddingUnits: Float = 1.5f,
+): Boolean {
+    if (blocks.isEmpty() || yUnits !in 0f..(towerHeightUnits + 0.5f)) return false
+    val span = towerHorizontalSpanUnits(blocks) ?: return false
+    return xUnits in (span.first - horizontalPaddingUnits)..(span.second + horizontalPaddingUnits)
+}

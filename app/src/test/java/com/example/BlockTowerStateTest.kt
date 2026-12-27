@@ -125,4 +125,66 @@ class BlockTowerStateTest {
         assertTrue(reset.blocks.isEmpty())
         assertEquals(0, reset.count)
     }
+
+    @Test
+    fun isPointOnTower_checksBothHorizontalSpanAndVerticalHeight() {
+        val block = TowerBlock(
+            id = 1L,
+            shape = BlockShape.CUBE,
+            pattern = BlockPattern.PLAIN,
+            color = BlockPaletteColor.TEAL,
+            x = 0f,
+            y = 0.5f,
+        )
+        assertFalse(
+            com.example.gamelets.blocks.isPointOnTower(
+                blocks = emptyList(),
+                xUnits = 0f,
+                yUnits = 0.5f,
+                towerHeightUnits = 0f,
+            ),
+        )
+        // Inside tower & inside generous horizontal margin
+        assertTrue(
+            com.example.gamelets.blocks.isPointOnTower(
+                blocks = listOf(block),
+                xUnits = 0f,
+                yUnits = 0.5f,
+                towerHeightUnits = 1.0f,
+            ),
+        )
+        assertTrue(
+            com.example.gamelets.blocks.isPointOnTower(
+                blocks = listOf(block),
+                xUnits = 1.8f,
+                yUnits = 0.5f,
+                towerHeightUnits = 1.0f,
+            ),
+        )
+        // Empty air far to left/right or well above tower must NOT register as on tower
+        assertFalse(
+            com.example.gamelets.blocks.isPointOnTower(
+                blocks = listOf(block),
+                xUnits = 3.5f,
+                yUnits = 0.5f,
+                towerHeightUnits = 1.0f,
+            ),
+        )
+        assertFalse(
+            com.example.gamelets.blocks.isPointOnTower(
+                blocks = listOf(block),
+                xUnits = -3.5f,
+                yUnits = 0.5f,
+                towerHeightUnits = 1.0f,
+            ),
+        )
+        assertFalse(
+            com.example.gamelets.blocks.isPointOnTower(
+                blocks = listOf(block),
+                xUnits = 0f,
+                yUnits = 2.5f,
+                towerHeightUnits = 1.0f,
+            ),
+        )
+    }
 }

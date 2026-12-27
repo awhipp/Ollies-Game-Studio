@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.audio.SoundEffect
 import com.example.gamelets.blocks.BlockTowerGameletScreen
@@ -185,7 +186,41 @@ class NewGameletsUiTest {
     }
 
     @Test
-    fun countingJar_mixAndMatchCountsOneToTen_andDumpAndThemeSwitchesStaySilent() {
+    fun blocks_dragAndDropReleasesBlockAtDraggedPositionAndHonorsOpenAirAimBesideTower() {
+        val fakeAudio = RecordingAudioCallbacks()
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            OlliesStudioTheme {
+                BlockTowerGameletScreen(audio = fakeAudio)
+            }
+        }
+        composeTestRule.mainClock.advanceTimeBy(100L)
+
+        // First block: drag from left side to right side and lift -> drops block (does NOT crash)
+        composeTestRule.onNodeWithTag("blocks_playfield").performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(width * 0.25f, height * 0.40f))
+            moveTo(androidx.compose.ui.geometry.Offset(width * 0.72f, height * 0.40f))
+            up()
+        }
+        composeTestRule.mainClock.advanceTimeBy(150L)
+        assertEquals(listOf(0), fakeAudio.notes)
+        assertTrue(fakeAudio.effects.contains(SoundEffect.BLOCK_DROP))
+        assertFalse(fakeAudio.effects.contains(SoundEffect.TOWER_CRASH))
+
+        // Second block: drag in empty space on left side at tower height -> still aims & drops instead of crashing
+        composeTestRule.onNodeWithTag("blocks_playfield").performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(width * 0.10f, height * 0.85f))
+            moveTo(androidx.compose.ui.geometry.Offset(width * 0.30f, height * 0.85f))
+            up()
+        }
+        composeTestRule.mainClock.advanceTimeBy(150L)
+        assertEquals(listOf(0, 1), fakeAudio.notes)
+        assertFalse(fakeAudio.effects.contains(SoundEffect.TOWER_CRASH))
+        assertTrue(fakeAudio.spokenPrompts.isEmpty())
+    }
+
+    @Test
+    fun countingJar_mixAndMatchCountsEndlesslyPastTen_andDumpAndThemeSwitchesStaySilent() {
         val fakeAudio = RecordingAudioCallbacks()
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
@@ -195,7 +230,7 @@ class NewGameletsUiTest {
         }
         composeTestRule.mainClock.advanceTimeBy(100L)
 
-        // Drop 3 stars, switch to marbles & drop 3, switch to ducks & drop 4
+        // Drop 3 stars, switch to marbles & drop 3, switch to ducks & drop 6 (total 12)
         repeat(3) {
             composeTestRule.onNodeWithTag("countingjar_drop_zone")
                 .performSemanticsAction(SemanticsActions.OnClick)
@@ -206,16 +241,17 @@ class NewGameletsUiTest {
                 .performSemanticsAction(SemanticsActions.OnClick)
         }
         composeTestRule.onNodeWithTag("countingjar_theme_ducks").performClick()
-        repeat(4) {
+        repeat(6) {
             composeTestRule.onNodeWithTag("countingjar_drop_zone")
                 .performSemanticsAction(SemanticsActions.OnClick)
         }
         composeTestRule.mainClock.advanceTimeBy(200L)
 
-        assertEquals((0..9).toList(), fakeAudio.spokenItems.map { it.second })
-        assertEquals("One", fakeAudio.spokenItems.first().first)
-        assertEquals("Nine", fakeAudio.spokenItems[8].first)
-        assertEquals("Ten", fakeAudio.spokenItems.last().first)
+        assertEquals((0..11).toList(), fakeAudio.spokenItems.map { it.second })
+        assertEquals(
+            listOf("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "11", "12"),
+            fakeAudio.spokenItems.map { it.first },
+        )
         assertTrue(fakeAudio.effects.contains(SoundEffect.SPARKLE))
         assertTrue("Theme switches must not emit TTS prompts, got: ${fakeAudio.spokenPrompts}", fakeAudio.spokenPrompts.isEmpty())
 
