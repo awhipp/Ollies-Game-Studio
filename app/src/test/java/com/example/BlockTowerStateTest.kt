@@ -1,110 +1,128 @@
 package com.example
 
-import com.example.gamelets.blocks.AddBlockOutcome
+import com.example.gamelets.blocks.BlockPaletteColor
+import com.example.gamelets.blocks.BlockPattern
 import com.example.gamelets.blocks.BlockShape
-import com.example.gamelets.blocks.MAX_TOWER_BLOCKS
-import com.example.gamelets.blocks.TOPPLE_AUTO_CLEAR_SEC
-import com.example.gamelets.blocks.TowerPhase
-import com.example.gamelets.blocks.addBlock
+import com.example.gamelets.blocks.PLAYMAT_HALF_WIDTH
+import com.example.gamelets.blocks.PendingBlock
+import com.example.gamelets.blocks.TowerBlock
 import com.example.gamelets.blocks.crashTower
 import com.example.gamelets.blocks.createInitialBlockTowerState
+import com.example.gamelets.blocks.dropPendingBlock
+import com.example.gamelets.blocks.movePendingBlock
 import com.example.gamelets.blocks.resetTower
+import com.example.gamelets.blocks.rotatePendingBlock
 import com.example.gamelets.blocks.stepBlockTower
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.random.Random
 
 class BlockTowerStateTest {
 
     @Test
-    fun addBlock_stacksVariedShapesWithoutAdjacentDuplicateColors_andCapsWithTopper() {
+    fun pendingAndNext_moveClamps_rotateTurns90_andDropPromotesNext() {
         val random = Random(99)
-        var state = createInitialBlockTowerState(maxHeight = MAX_TOWER_BLOCKS)
-        assertEquals(0, state.count)
-        assertFalse(state.isFull)
+        var state = createInitialBlockTowerState(random)
+        val firstShape = state.pendingBlock.shape
+        val secondBlock = state.nextBlock
+        assertNotEquals(state.pendingBlock.color, secondBlock.color)
 
-        for (step in 1 until MAX_TOWER_BLOCKS) {
-            val res = addBlock(state, random)
-            assertEquals(AddBlockOutcome.ADDED, res.outcome)
-            assertEquals(step, res.newCount)
-            state = res.nextState
-            if (step >= 2) {
-                val prev = state.blocks[state.blocks.size - 2]
-                val curr = state.blocks.last()
-                assertNotEquals("Adjacent blocks should differ in color", prev.color, curr.color)
-            }
-        }
+        // Move far outside right bound clamps cleanly inside playmat
+        state = movePendingBlock(state, 99f)
+        assertTrue(state.pendingBlock.xUnits < PLAYMAT_HALF_WIDTH)
+        assertTrue(state.pendingBlock.xUnits > 0f)
 
-        val finalRes = addBlock(state, random)
-        assertEquals(AddBlockOutcome.REACHED_MAX, finalRes.outcome)
-        assertEquals(MAX_TOWER_BLOCKS, finalRes.newCount)
-        state = finalRes.nextState
-        assertTrue(state.isFull)
-        assertEquals(BlockShape.TRIANGLE_TOPPER, state.blocks.last().shape)
-        assertEquals(1, state.celebrationTrigger)
+        // Rotate cycles quarterTurns 0 -> 1 -> 2 -> 3 -> 0
+        state = rotatePendingBlock(state)
+        assertEquals(1, state.pendingBlock.quarterTurns)
+        state = rotatePendingBlock(state)
+        assertEquals(2, state.pendingBlock.quarterTurns)
 
-        val extra = addBlock(state, random)
-        assertEquals(AddBlockOutcome.ALREADY_FULL, extra.outcome)
-        assertEquals(MAX_TOWER_BLOCKS, extra.nextState.blocks.size)
-        assertEquals(2, extra.nextState.celebrationTrigger)
+        val dropped = dropPendingBlock(state, random)
+        assertEquals(1, dropped.droppedCount)
+        assertEquals(firstShape, dropped.nextState.blocks.single().shape)
+        assertEquals(secondBlock.shape, dropped.nextState.pendingBlock.shape)
+        assertEquals(secondBlock.color, dropped.nextState.pendingBlock.color)
+        assertNotEquals(dropped.nextState.pendingBlock.color, dropped.nextState.nextBlock.color)
+        assertEquals(0, dropped.nextState.pendingBlock.quarterTurns)
     }
 
     @Test
-    fun crashTower_appliesSwipeDirection_autoClears_andAllowsZeroWaitRestack() {
-        val random = Random(12)
-        var state = createInitialBlockTowerState()
+    fun physics_dropsAndSettlesOnFloor_andStacksSecondBlockAboveFirst() {
+        var state = createInitialBlockTowerState(Random(5)).copy(
+            pendingBlock = PendingBlock(BlockShape.PLANK, BlockPattern.PLAIN, BlockPaletteColor.ORANGE, 0f, 0),
+            nextBlock = PendingBlock(BlockShape.CUBE, BlockPattern.DOTS, BlockPaletteColor.SKY, 0f, 0),
+        )
+        state = dropPendingBlock(state, Random(5)).nextState
 
-        // Crashing empty tower is a safe no-op
+        repeat(80) {
+            state = stepBlockTower(state, 0.03f)
+        }
+        val first = state.blocks.single()
+        assertFalse(first.x.isNaN() || first.y.isNaN() || first.angleRad.isNaN())
+        assertTrue("Expected plank bottom resting near floor (y≈0.42), got ${first.y}", first.y in 0.35f..0.52f)
+        assertTrue("Expected plank nearly level, got ${first.angleRad}", abs(first.angleRad) < 0.08f)
+
+        // Drop a cube directly on top
+        state = movePendingBlock(state, 0f)
+        state = dropPendingBlock(state, Random(6)).nextState
+        repeat(100) {
+            state = stepBlockTower(state, 0.03f)
+        }
+        assertEquals(2, state.blocks.size)
+        val topCube = state.blocks.last()
+        assertFalse(topCube.x.isNaN() || topCube.y.isNaN() || topCube.angleRad.isNaN())
+        assertTrue("Expected cube supported above plank (y≈1.43), got ${topCube.y}", topCube.y > 1.2f)
+    }
+
+    @Test
+    fun physics_offCenterDropTipsPhysicallyWithTorque() {
+        var state = createInitialBlockTowerState(Random(7)).copy(
+            blocks = listOf(
+                TowerBlock(
+                    id = 1L,
+                    shape = BlockShape.CUBE,
+                    pattern = BlockPattern.PLAIN,
+                    color = BlockPaletteColor.TEAL,
+                    x = 0f,
+                    y = 0.59f,
+                ),
+            ),
+            pendingBlock = PendingBlock(BlockShape.PLANK, BlockPattern.PLAIN, BlockPaletteColor.CORAL, 1.15f, 0),
+            nextId = 2L,
+        )
+        state = dropPendingBlock(state, Random(7)).nextState
+        repeat(90) {
+            state = stepBlockTower(state, 0.03f)
+        }
+        val plank = state.blocks.first { it.id == 2L }
+        assertTrue(
+            "Expected off-center plank to tilt/tip physically, angle=${plank.angleRad}, x=${plank.x}",
+            abs(plank.angleRad) > 0.12f || plank.x > 1.3f,
+        )
+    }
+
+    @Test
+    fun crashTower_appliesDirectionalImpulse_andResetClears() {
+        val random = Random(12)
+        var state = createInitialBlockTowerState(random)
         assertEquals(state, crashTower(state))
 
-        repeat(4) {
-            state = addBlock(state, random).nextState
-        }
-        val crashedRight = crashTower(state, direction = 1f, random = random)
-        assertEquals(TowerPhase.TOPPLING, crashedRight.phase)
-        assertEquals(0, crashedRight.count)
+        state = dropPendingBlock(state, random).nextState
+        state = dropPendingBlock(state, random).nextState
+        val crashedRight = crashTower(state, direction = 1f, swipeYUnits = 2.0f, random = random)
         assertEquals(1, crashedRight.crashTrigger)
-        assertTrue("Expected blocks biased right on +1 swipe", crashedRight.blocks.all { it.vx > 0f })
+        assertTrue(crashedRight.blocks.all { it.vx > 0f && !it.isSleeping })
 
-        val crashedLeft = crashTower(state, direction = -1f, random = random)
-        assertTrue("Expected blocks biased left on -1 swipe", crashedLeft.blocks.all { it.vx < 0f })
+        val crashedLeft = crashTower(state, direction = -1f, swipeYUnits = 2.0f, random = random)
+        assertTrue(crashedLeft.blocks.all { it.vx < 0f && !it.isSleeping })
 
-        // Stepping integrates motion and auto-clears after TOPPLE_AUTO_CLEAR_SEC
-        val midTopple = stepBlockTower(crashedRight, 0.05f)
-        assertEquals(TowerPhase.TOPPLING, midTopple.phase)
-        assertTrue(midTopple.blocks.any { it.tumbleAngleDeg != 0f })
-
-        // Zero-wait addBlock during toppling immediately starts block #1 of next tower
-        val instantRestart = addBlock(midTopple, random)
-        assertEquals(TowerPhase.BUILDING, instantRestart.nextState.phase)
-        assertEquals(1, instantRestart.newCount)
-        assertEquals(1, instantRestart.nextState.blocks.size)
-
-        // Full auto-clear path
-        var cleared = crashedRight
-        val steps = (TOPPLE_AUTO_CLEAR_SEC / 0.04f).toInt() + 2
-        repeat(steps) {
-            cleared = stepBlockTower(cleared, 0.04f)
-        }
-        assertEquals(TowerPhase.BUILDING, cleared.phase)
-        assertTrue(cleared.blocks.isEmpty())
-    }
-
-    @Test
-    fun stepBlockTower_settlesDropProgress_andResetClears() {
-        var state = addBlock(createInitialBlockTowerState(), Random(5)).nextState
-        assertEquals(0f, state.blocks.single().dropProgress, 0.001f)
-
-        repeat(15) {
-            state = stepBlockTower(state, 0.04f)
-        }
-        assertEquals(1f, state.blocks.single().dropProgress, 0.001f)
-
-        val reset = resetTower(state)
+        val reset = resetTower(crashedRight)
         assertTrue(reset.blocks.isEmpty())
-        assertEquals(TowerPhase.BUILDING, reset.phase)
+        assertEquals(0, reset.count)
     }
 }

@@ -91,7 +91,7 @@ private fun spotColors(style: HidingSpotStyle): SpotThemeColors = when (style) {
 /**
  * Offline hide-and-seek gamelet: 6 chunky storybook hiding spots arranged in
  * a 3x2 landscape grid. Tapping reveals a shuffled animal friend reusing
- * [AnimalIllustration], speaks "Peek-a-boo! <Animal>!", and plays its sound.
+ * [AnimalIllustration], speaks the animal's name, and plays its sound.
  */
 @Composable
 fun PeekabooGameletScreen(
@@ -151,15 +151,9 @@ fun PeekabooGameletScreen(
                                     val result = tapDoor(boardState, door.slotIndex)
                                     boardState = result.nextState
                                     val animalName = resources.getString(animal.labelRes)
-                                    val speech = if (result.wasNewlyRevealed) {
-                                        resources.getString(R.string.peekaboo_reveal_announcement, animalName)
-                                    } else {
-                                        animalName
-                                    }
                                     audio.speakAnimal(
                                         animalId = animal.id,
-                                        text = speech,
-                                        noteIndex = animal.noteIndex,
+                                        text = animalName,
                                     )
                                 },
                                 modifier = Modifier
@@ -178,7 +172,6 @@ fun PeekabooGameletScreen(
             onClick = {
                 boardState = hideAgain(boardState, animalPool = AllAnimalIds)
                 audio.playEffect(SoundEffect.POP)
-                audio.speakPrompt(resources.getString(R.string.peekaboo_hide_again_announcement))
             },
             backgroundColor = if (boardState.allRevealed) ToyMeadow else ToyOrange,
             shadowColor = if (boardState.allRevealed) ToyMeadowDeep else ToyOrangeDeep,

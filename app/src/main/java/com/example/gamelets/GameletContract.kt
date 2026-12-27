@@ -16,7 +16,7 @@ interface GameletAudioCallbacks {
     fun speakPrompt(text: String)
     fun playEffect(effect: SoundEffect)
     fun playNote(noteIndex: Int)
-    fun speakAnimal(animalId: String, text: String, noteIndex: Int = 0)
+    fun speakAnimal(animalId: String, text: String)
 }
 
 /**

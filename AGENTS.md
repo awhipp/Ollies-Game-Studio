@@ -7,38 +7,57 @@ Guidance for AI coding agents and contributors working in **Ollie's Game Studio*
 Ollie's Game Studio is an offline, ad-free, paywall-free Android tablet app designed for a toddler. It provides a single horizontal-landscape hub hosting modular mini-games ("gamelets") behind a 3-second hold-to-unlock Parent Lock.
 
 Keep these non-negotiable guardrails intact for every change:
-- **100% offline**: Do not add `INTERNET` or other sensitive Android permissions, ads, analytics, tracking, accounts, or in-app web content. The sole allowed external link is the parent-only `ACTION_VIEW` browser link to GitHub Releases inside the unlocked Parent Settings pop-up (hidden whenever `isLocked == true`).
+- **100% offline**: Do not add `INTERNET` or other sensitive Android permissions, ads, analytics, tracking, accounts, or in-app web content. The sole allowed external link is the parent-only `ACTION_VIEW` browser link to GitHub Releases inside the unlocked Parent Settings pop-up (hidden whenever `isLocked == true`). Local persistence uses `SharedPreferences` only.
 - **Toddler-safe UX**: Optimize for landscape tablet displays, large touch targets, crisp high-contrast visuals, and clear spoken audio labels.
 - **Parent Lock integrity**: Never weaken or bypass the 3-second hold-to-unlock control or the `BackHandler` swallow when `isLocked == true`.
 - **Sideload distribution**: This app is not distributed through the Play Store. APKs are published directly to GitHub Releases and sideloaded onto tablets.
 - **Open-source CC0 assets**: Where possible, prefer lightweight open-source CC0 assets (bundled offline in `res/raw/` or `res/drawable/`) for efficiency and polish, and document source/license attribution in the repository. When suitable CC0 assets aren't readily available, keep offline procedural synthesis or vector artwork behind clean swappable interfaces.
 
+### Audio Restraint & TTS Policy
+
+- **Reserve TTS for educational vocabulary & counting**: Use speech for learning-pack labels (Animals, Colors, Shapes), animal names in Peek-a-Boo, spoken numbers during counting (Bubble Pop, Counting Jar), coloring crayon colors and picture templates, and parent-only Settings voice previews (`Gentle` vs `Normal`).
+- **No action or navigation chatter**: Do **not** announce gamelet titles on open, lock/unlock transitions, or action buttons/events (`Dump!`, `Crash!`, `Hide Again!`, `Clear`, `Eraser`, `So tall!`, `Big pop!`, `Blank`). Use distinct synthesized sound effects (`playEffect` / `playNote`) instead.
+- **Keep spoken labels bare and crisp**: Say `"Cow"` + moo, not `"Peek-a-boo! Cow!"`. Say `"Ten"`, not `"Ten! Yay!"`.
+- **No silent number wraparound**: Never fall back to `"One"` for counts outside `1..10`; use `formatCountForSpeech(resources, count)` from `NumberWordRes.kt` so endless counting speaks `"11"`, `"12"`, etc. cleanly.
+- **Independent mute controls**: Changing `voiceMode` to `VoiceMode.OFF` must only stop/cancel pending speech — never stop sound-effect animal sounds when `soundEffectsEnabled == true`.
+
+### Toddler Gamelet Feel & Physics
+
+- **High visual prominence**: Foreground interactive targets (bubbles, blocks, jar items) must use saturated fills, crisp `InkNavy` outlines, and strong contrast against backdrop gradients — avoid faint, translucent shapes on pale cream backgrounds.
+- **Endless & forgiving play by default**: Prefer endless, zero-penalty loops (e.g., Bubble Pop counts endlessly past 10). Only enforce a fixed cap when pedagogically core (e.g., the 10-item 2×5 ten-frame in Counting Jar) and document it clearly.
+- **Real pure-Kotlin physics over scripted tweens**: For stacking, dropping, tumbling, and container gamelets, write compact, deterministic pure-Kotlin fixed-timestep physics (`1/120s` substeps, zero external physics dependencies, zero timer/fail pressure for toddlers) so toys balance, tilt, jostle, and pour naturally.
+- **Per-entity state for customizable toys**: When a gamelet offers item/style pickers (like Counting Jar's Stars / Marbles / Ducks), store the style on each spawned entity so toddlers can **mix and match** freely without retroactively transforming already-placed items.
+- **Touch & Canvas hygiene**: Never key `pointerInput` on mutable tool state (e.g., active color/brush width) — read latest values with `rememberUpdatedState` at gesture start so multi-touch taps never discard live strokes. Avoid per-drag `O(n²)` `toList()` copies and scale brush strokes with `dp`, not raw `px`.
+
 ## Repository Map
 
 | Path | Responsibility |
 | --- | --- |
-| `app/src/main/java/com/example/MainActivity.kt` | Edge-to-edge setup, `sensorLandscape` activity host, immersive system-bar toggle, owns `StudioAudioEngine` lifecycle. |
-| `app/src/main/java/com/example/ui/OlliesStudioApp.kt` | Top-level state wiring, `StudioSettingsDialog` host, and `AnimatedContent` transition between hub and active gamelet stage. |
-| `app/src/main/java/com/example/ui/StudioViewModel.kt` | `StudioUiState` (`activeGameletId`, `isLocked`, `soundEffectsEnabled`, `voiceMode`) and state transitions. |
-| `app/src/main/java/com/example/ui/hub/StudioHubScreen.kt` | 2-column `LazyVerticalGrid` hub and subtle parent Settings button (gamelets always open unlocked). |
+| `app/src/main/java/com/example/MainActivity.kt` | Edge-to-edge setup, `sensorLandscape` activity host, immersive system-bar toggle, owns `StudioAudioEngine` lifecycle and `SharedPreferencesStudioStore`. |
+| `app/src/main/java/com/example/ui/OlliesStudioApp.kt` | Top-level state wiring, `StudioSettingsDialog` host, and `AnimatedContent` transition between hub and active gamelet stage (SFX-only open/lock/unlock). |
+| `app/src/main/java/com/example/ui/StudioPreferences.kt` | Offline `SharedPreferences` persistence store for `soundEffectsEnabled` and `voiceMode` (zero permissions). |
+| `app/src/main/java/com/example/ui/StudioViewModel.kt` | `StudioUiState` (`activeGameletId`, `isLocked`, `soundEffectsEnabled`, `voiceMode`) and state transitions with optional persistence store. |
+| `app/src/main/java/com/example/ui/hub/StudioHubScreen.kt` | Symmetrical 3-column (`3×3`) `LazyVerticalGrid` hub fitting all 9 gamelets cleanly on 1280×800 landscape tablets and subtle parent Settings button. |
 | `app/src/main/java/com/example/ui/stage/GameletStageFrame.kt` | Shared wrapper for every gamelet: single persistent `68.dp` header bar, 3s hold-to-lock / hold-to-unlock, locked `BackHandler` swallow. |
 | `app/src/main/java/com/example/ui/components/StudioSettingsDialog.kt` | Parent Settings pop-up: Sounds toggle, Voice mode cycle, app version, and external GitHub Releases link. |
 | `app/src/main/java/com/example/ui/components/ToyComponents.kt` | Shared tactile UI primitives (`ToyBlockCard`, `ToyPillButton`, `holdToConfirm`, `HoldToLockButton`, `HoldToUnlockButton`, `SettingsIconButton`, `SparkleBurstOverlay`). |
 | `app/src/main/java/com/example/ui/theme/` | Sunny Storybook Toybox palette (`Color.kt`), Material 3 theme (`Theme.kt`), `FredokaFontFamily` / `NunitoFontFamily` (`Type.kt`). |
-| `app/src/main/java/com/example/audio/StudioAudioEngine.kt` | Toddler-paced `TextToSpeech` controller (`QUEUE_FLUSH` for rapid taps) paired with synthesized chimes. |
-| `app/src/main/java/com/example/audio/PlayfulSoundSynth.kt` | Offline PCM marimba and playful chime synthesizer with cached pentatonic `AudioTrack` slots. |
+| `app/src/main/java/com/example/audio/StudioAudioEngine.kt` | Toddler-paced `TextToSpeech` controller (`QUEUE_FLUSH` for rapid taps) paired with synthesized chimes and animal sounds. |
+| `app/src/main/java/com/example/audio/PlayfulSoundSynth.kt` | Offline PCM marimba and playful chime synthesizer with cached pentatonic note slots and cached static `AudioTrack` slots for frequent SFX (`POP`, `BLOCK_DROP`, `UNDO`, `SPARKLE`). |
 | `app/src/main/java/com/example/audio/AnimalSoundSynth.kt` | Offline PCM animal sound synthesizer behind `AnimalSoundBackend` (swappable for CC0 `SoundPool` clips). |
 | `app/src/main/java/com/example/gamelets/GameletContract.kt` | Plugin interfaces: `GameletDefinition`, `GameletAudioCallbacks`, `LearningCardItem`. |
 | `app/src/main/java/com/example/gamelets/GameletRegistry.kt` | Central registry (`allGamelets`) automatically consumed by the hub and stage frame. |
-| `app/src/main/java/com/example/gamelets/coloring/` | Coloring Studio screen and vector drawing templates. |
+| `app/src/main/java/com/example/gamelets/FrameTicker.kt` | Shared `LaunchFrameTicker` composable with uniform `0.05f` clamped `dtSec` for animated/physics gamelets. |
+| `app/src/main/java/com/example/gamelets/NumberWordRes.kt` | Shared `numberWordResIdOrNull` (1–10) and `formatCountForSpeech` (endless decimal speech for 11+). |
+| `app/src/main/java/com/example/gamelets/coloring/` | Coloring Studio screen (dp-scaled brushes, multi-touch-safe live stroke list, SFX-only Eraser/Clear/Blank) and vector drawing templates. |
 | `app/src/main/java/com/example/gamelets/learn/` | Animal Friends, Color Splash, Shape Playground, and reusable `TapToLearnGrid.kt`. |
 | `app/src/main/java/com/example/gamelets/xylophone/` | Rainbow Xylophone screen, pure-Kotlin hit-testing/glissando tracker, and hub badge. |
-| `app/src/main/java/com/example/gamelets/peekaboo/` | Peek-a-Boo Doors hide-and-seek screen, shuffle/reveal state logic, and hiding-spot illustrations. |
-| `app/src/main/java/com/example/gamelets/bubbles/` | Bubble Pop sensory play screen, pure-Kotlin bubble drift/sway/giant-split simulation, and hub badge. |
-| `app/src/main/java/com/example/gamelets/blocks/` | Block Tower build-and-topple screen, pure-Kotlin stacking/crash kinematics, and hub badge. |
-| `app/src/main/java/com/example/gamelets/countingjar/` | Counting Jar 1–10 drop-and-count screen, pure-Kotlin slots/bounce/explicit-dump state, and hub badge. |
+| `app/src/main/java/com/example/gamelets/peekaboo/` | Peek-a-Boo Doors hide-and-seek screen (name + animal sound only, SFX-only Hide Again!), shuffle/reveal state logic, and hiding-spot illustrations. |
+| `app/src/main/java/com/example/gamelets/bubbles/` | Bubble Pop sensory play screen (prominent high-contrast bubbles, endless counting + badge, giant split), simulation state, and hub badge. |
+| `app/src/main/java/com/example/gamelets/blocks/` | Block Tower screen, `BlockTowerPhysics.kt` pure-Kotlin 2D rigid-body engine (convex SAT + 2-point clipping + Tetris compound shapes), dropper/Next preview state, and hub badge. |
+| `app/src/main/java/com/example/gamelets/countingjar/` | Counting Jar 1–10 screen, pure-Kotlin circle physics + tilted pouring + per-item mix-and-match (`Stars`/`Marbles`/`Ducks`), and hub badge. |
 | `app/src/main/res/values/strings.xml` | All user-facing and spoken labels. |
-| `app/src/test/` | JVM unit tests and Robolectric tests (`robolectric.properties` pins `sdk=36`). |
+| `app/src/test/` | JVM unit tests, Robolectric Compose UI tests (`robolectric.properties` pins `sdk=36`), and shared `TestDoubles.kt`. |
 | `gradle/libs.versions.toml` | Centralized dependency and plugin version catalog. |
 | `.github/actions/setup-android/action.yml` | Shared composite action for JDK 21, Gradle, and conditional Android SDK 37 setup. |
 | `.github/workflows/ci.yml` | PR and manual validation (`build-and-test` required check, with docs-only fast path). |
@@ -50,8 +69,10 @@ Keep these non-negotiable guardrails intact for every change:
 2. Add user-facing and spoken string resources to `app/src/main/res/values/strings.xml`.
 3. Implement the composable screen taking `audio: GameletAudioCallbacks` (do not instantiate `StudioAudioEngine` or `TextToSpeech` directly).
    - For tap-to-hear packs (e.g., Numbers, Vehicles, ABCs), reuse `TapToLearnGrid` and `LearningCardItem`.
+   - For animated/physics gamelets, reuse `LaunchFrameTicker` and keep simulation math pure Kotlin for deterministic JVM testing.
+   - Follow the **Audio Restraint & TTS Policy** and **Toddler Gamelet Feel & Physics** rules above.
 4. Add one `GameletDefinition` entry to `GameletRegistry.allGamelets` — the Studio Hub grid, Parent Lock stage frame, immersive mode, and shared audio automatically pick it up.
-5. Add descriptive `Modifier.testTag(...)` markers on interactive elements and cover state/logic with unit or Robolectric tests in `app/src/test/`.
+5. Add descriptive `Modifier.testTag(...)` markers on interactive elements and cover state/logic with unit or Robolectric tests in `app/src/test/` (reusing `TestDoubles.kt`), including assertions that action buttons emit **no unexpected `spokenPrompts`**.
 
 ## Build & Test Commands
 
@@ -76,7 +97,7 @@ Keep these non-negotiable guardrails intact for every change:
   - `minSdk = 24` (Android 7.0+).
   - **`targetSdk = 35` (Android 15) is intentional**: targeting API 36+ causes Android 16/17 tablets (`sw >= 600dp`) to ignore `android:screenOrientation="sensorLandscape"` (and API 37 removes the opt-out). Do **not** raise `targetSdk` above `35` unless layouts are explicitly updated and verified for portrait/adaptive orientations.
   - `compileSdk = 37` is kept so current AndroidX/Compose dependencies compile cleanly. Ensure `platforms;android-37.0`, `build-tools;36.0.0` (AGP 9.1.1 default), and `build-tools;37.0.0` are installed in the SDK.
-- **Robolectric**: `app/src/test/resources/robolectric.properties` pins `sdk=36` because Robolectric `4.16.1` does not yet support API 37.
+- **Robolectric**: `app/src/test/resources/robolectric.properties` pins `sdk=36` because Robolectric `4.16.1` does not yet support API 37. Because Robolectric bypasses Gradle repos and hits `repo1.maven.org` directly from the test JVM (triggering Sonatype `HTTP 429` limits on shared CI/VM IPs), `app/build.gradle.kts` defaults `robolectric.dependency.repo.url` to Google's Maven Central mirror (overridable via `-P`/`-D`) and `.github/actions/setup-android/action.yml` caches `~/.m2/repository/org/robolectric`.
 - **Identity (do not change casually)**: `namespace = "com.example"` and `applicationId = "com.aistudio.olliesgamestudio.kqxjmv"`. Changing `applicationId` breaks in-place updates on tablets that already have the app installed; ask the user before renaming.
 - **Legacy AI Studio leftovers**: Unused plugins (`google-services`, `secrets`, `google-devtools-ksp`), commented dependencies in `app/build.gradle.kts`, `Theme.MyApplication`, unused `colors.xml` entries, `.env.example`, and `metadata.json` remain from the original export. Leave unrelated cleanup for dedicated PRs.
 

@@ -196,8 +196,8 @@ class StudioAudioEngineTest {
         val animals = mutableListOf<String>()
         val engine = createEngine(backend, playedAnimals = animals)
 
-        engine.speakAnimal(animalId = "cow", text = "Peek-a-boo! Cow!", noteIndex = 2)
-        assertEquals(listOf("Peek-a-boo! Cow!"), backend.spoken)
+        engine.speakAnimal(animalId = "cow", text = "Cow")
+        assertEquals(listOf("Cow"), backend.spoken)
         assertEquals(emptyList<String>(), animals)
 
         backend.finishUtterance(backend.spokenIds.single())
@@ -216,7 +216,7 @@ class StudioAudioEngineTest {
         val animals = mutableListOf<String>()
         val engine = createEngine(backend, playedAnimals = animals)
 
-        engine.speakAnimal(animalId = "duck", text = "Duck", noteIndex = 3)
+        engine.speakAnimal(animalId = "duck", text = "Duck")
         advanceTimeBy(StudioAudioEngine.ANIMAL_SOUND_FALLBACK_MS - 100L)
         runCurrent()
         assertEquals(emptyList<String>(), animals)
@@ -231,23 +231,34 @@ class StudioAudioEngineTest {
     fun speakAnimal_respectsVoiceOff_soundsOff_andTtsNotReady() = runTest {
         val backend = FakeTtsBackend()
         val animals = mutableListOf<String>()
-        val engine = createEngine(backend, playedAnimals = animals)
+        var stopCount = 0
+        val engine = createEngine(
+            backend = backend,
+            playedAnimals = animals,
+            onStopAnimal = { stopCount++ },
+        )
 
-        // Voice OFF + Sounds ON -> immediate animal sound, no speech
+        // Voice OFF + Sounds ON -> immediate animal sound, no speech, and toggling Voice OFF does not kill active animal sound
         engine.voiceMode = VoiceMode.OFF
-        engine.speakAnimal(animalId = "frog", text = "Frog", noteIndex = 6)
+        val stopsBeforeSpeak = stopCount
+        engine.speakAnimal(animalId = "frog", text = "Frog")
         assertEquals(emptyList<String>(), backend.spoken)
         assertEquals(listOf("frog"), animals)
+        val stopsAfterSpeak = stopCount
+        assertTrue(stopsAfterSpeak > stopsBeforeSpeak)
+
+        engine.voiceMode = VoiceMode.OFF
+        assertEquals("Muting voice must not stop active animal sound while SFX are enabled", stopsAfterSpeak, stopCount)
 
         // Voice OFF + Sounds OFF -> silent
         engine.soundEffectsEnabled = false
-        engine.speakAnimal(animalId = "lion", text = "Lion", noteIndex = 4)
+        engine.speakAnimal(animalId = "lion", text = "Lion")
         assertEquals(emptyList<String>(), backend.spoken)
         assertEquals(listOf("frog"), animals)
 
         // Voice ON + Sounds OFF -> speech only
         engine.voiceMode = VoiceMode.NORMAL
-        engine.speakAnimal(animalId = "monkey", text = "Monkey", noteIndex = 7)
+        engine.speakAnimal(animalId = "monkey", text = "Monkey")
         advanceTimeBy(StudioAudioEngine.ANIMAL_SOUND_FALLBACK_MS + 200L)
         runCurrent()
         assertEquals(listOf("Monkey"), backend.spoken)
@@ -257,7 +268,7 @@ class StudioAudioEngineTest {
         // TTS not ready + Sounds ON -> plays sound immediately
         val notReadyAnimals = mutableListOf<String>()
         val notReadyEngine = createEngine(FakeTtsBackend(), playedAnimals = notReadyAnimals, ttsReady = false)
-        notReadyEngine.speakAnimal(animalId = "dog", text = "Dog", noteIndex = 0)
+        notReadyEngine.speakAnimal(animalId = "dog", text = "Dog")
         assertEquals(listOf("dog"), notReadyAnimals)
         notReadyEngine.release()
     }
@@ -273,9 +284,9 @@ class StudioAudioEngineTest {
             onStopAnimal = { stopCount++ },
         )
 
-        engine.speakAnimal(animalId = "dog", text = "Dog", noteIndex = 0)
+        engine.speakAnimal(animalId = "dog", text = "Dog")
         val firstId = backend.spokenIds.last()
-        engine.speakAnimal(animalId = "cat", text = "Cat", noteIndex = 1)
+        engine.speakAnimal(animalId = "cat", text = "Cat")
         val secondId = backend.spokenIds.last()
         assertTrue(stopCount >= 2)
 
@@ -288,7 +299,7 @@ class StudioAudioEngineTest {
 
         // Mutating settings or calling speakPrompt cancels pending sound & stops playback
         val stopsBeforeMute = stopCount
-        engine.speakAnimal(animalId = "lion", text = "Lion", noteIndex = 4)
+        engine.speakAnimal(animalId = "lion", text = "Lion")
         engine.soundEffectsEnabled = false
         advanceTimeBy(StudioAudioEngine.ANIMAL_SOUND_FALLBACK_MS + 500L)
         runCurrent()
@@ -296,8 +307,8 @@ class StudioAudioEngineTest {
         assertEquals(listOf("cat"), animals)
 
         engine.soundEffectsEnabled = true
-        engine.speakAnimal(animalId = "elephant", text = "Elephant", noteIndex = 5)
-        engine.speakPrompt("Hide again!")
+        engine.speakAnimal(animalId = "elephant", text = "Elephant")
+        engine.speakPrompt("Cow")
         advanceTimeBy(StudioAudioEngine.ANIMAL_SOUND_FALLBACK_MS + 500L)
         runCurrent()
         assertEquals(listOf("cat"), animals)

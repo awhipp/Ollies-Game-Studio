@@ -7,12 +7,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.unit.DpRect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.audio.SoundEffect
-import com.example.audio.StudioAudioEngine
-import com.example.audio.TtsBackend
-import com.example.gamelets.GameletAudioCallbacks
 import com.example.gamelets.learn.AnimalsGameletScreen
 import com.example.gamelets.learn.ColorsGameletScreen
 import com.example.gamelets.peekaboo.PeekabooGameletScreen
@@ -35,59 +31,8 @@ class XylophoneAndPeekabooUiTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private class NoOpTtsBackend : TtsBackend {
-        override fun configureDefaults() = Unit
-        override fun setSpeechRate(speechRate: Float) = Unit
-        override fun setPitch(pitch: Float) = Unit
-        override fun speak(text: String, utteranceId: String) = Unit
-        override fun stop() = Unit
-        override fun shutdown() = Unit
-    }
-
-    private class RecordingAudioCallbacks : GameletAudioCallbacks {
-        val spokenItems = mutableListOf<Pair<String, Int>>()
-        val spokenPrompts = mutableListOf<String>()
-        val effects = mutableListOf<SoundEffect>()
-        val notes = mutableListOf<Int>()
-        val spokenAnimals = mutableListOf<Triple<String, String, Int>>()
-
-        override fun speakItem(text: String, noteIndex: Int) {
-            spokenItems += text to noteIndex
-        }
-
-        override fun speakPrompt(text: String) {
-            spokenPrompts += text
-        }
-
-        override fun playEffect(effect: SoundEffect) {
-            effects += effect
-        }
-
-        override fun playNote(noteIndex: Int) {
-            notes += noteIndex
-        }
-
-        override fun speakAnimal(animalId: String, text: String, noteIndex: Int) {
-            spokenAnimals += Triple(animalId, text, noteIndex)
-        }
-    }
-
-    private fun createTestAudioEngine(): StudioAudioEngine =
-        StudioAudioEngine(
-            onPlayMarimba = {},
-            onPlayEffect = {},
-            onReleaseSynth = {},
-            ttsFactory = { onReady ->
-                onReady()
-                NoOpTtsBackend()
-            },
-        )
-
-    private fun DpRect.overlaps(other: DpRect): Boolean =
-        left < other.right && right > other.left && top < other.bottom && bottom > other.top
-
     @Test
-    fun hub_displaysAllSixGamelets_andLockButtonNeverOverlapsXylophoneOrPeekaboo() {
+    fun hub_displaysAllGameletsOnOneScreen_andLockButtonNeverOverlapsXylophoneOrPeekaboo() {
         val audioEngine = createTestAudioEngine()
         val viewModel = StudioViewModel()
 
@@ -101,11 +46,21 @@ class XylophoneAndPeekabooUiTest {
             }
         }
 
-        listOf("coloring", "animals", "colors", "shapes", "xylophone", "peekaboo").forEach { id ->
+        // Symmetrical 3x3 hub shows all 9 gamelets simultaneously
+        listOf(
+            "coloring",
+            "animals",
+            "colors",
+            "shapes",
+            "xylophone",
+            "peekaboo",
+            "bubbles",
+            "blocks",
+            "countingjar",
+        ).forEach { id ->
             composeTestRule.onNodeWithTag("gamelet_card_$id").assertIsDisplayed()
         }
 
-        // Open Rainbow Xylophone unlocked, then lock and check top-right bar clearance
         composeTestRule.onNodeWithTag("gamelet_card_xylophone").performClick()
         assertFalse(viewModel.uiState.value.isLocked)
         composeTestRule.runOnIdle { viewModel.lockCurrentGamelet() }
@@ -115,7 +70,6 @@ class XylophoneAndPeekabooUiTest {
         val lastBar = composeTestRule.onNodeWithTag("xylophone_bar_7").getUnclippedBoundsInRoot()
         assertFalse("Unlock button ($xyloUnlock) must not overlap xylophone_bar_7 ($lastBar)", xyloUnlock.overlaps(lastBar))
 
-        // Switch to Peek-a-Boo Doors locked and check top-right door + Hide Again clearance
         composeTestRule.runOnIdle {
             viewModel.openGamelet("peekaboo")
             viewModel.lockCurrentGamelet()
@@ -155,9 +109,9 @@ class XylophoneAndPeekabooUiTest {
         }
 
         assertEquals((0..7).toList(), fakeAudio.notes)
-        assertEquals(emptyList<Pair<String, Int>>(), fakeAudio.spokenItems)
-        assertEquals(emptyList<String>(), fakeAudio.spokenPrompts)
-        assertEquals(emptyList<Triple<String, String, Int>>(), fakeAudio.spokenAnimals)
+        assertTrue(fakeAudio.spokenItems.isEmpty())
+        assertTrue(fakeAudio.spokenPrompts.isEmpty())
+        assertTrue(fakeAudio.spokenAnimals.isEmpty())
     }
 
     @Test
@@ -170,7 +124,7 @@ class XylophoneAndPeekabooUiTest {
         }
 
         composeTestRule.onNodeWithTag("animals_item_cow").performClick()
-        assertEquals(listOf(Triple("cow", "Cow", 2)), animalsAudio.spokenAnimals)
+        assertEquals(listOf("cow" to "Cow"), animalsAudio.spokenAnimals)
         assertTrue(animalsAudio.spokenItems.isEmpty())
     }
 
@@ -189,7 +143,7 @@ class XylophoneAndPeekabooUiTest {
     }
 
     @Test
-    fun peekaboo_revealAnnouncesPeekaboo_retapAnnouncesName_andHideAgainResets() {
+    fun peekaboo_revealSpeaksAnimalNameOnly_andHideAgainPlaysPopWithoutSpeech() {
         val fakeAudio = RecordingAudioCallbacks()
 
         composeTestRule.setContent {
@@ -198,29 +152,20 @@ class XylophoneAndPeekabooUiTest {
             }
         }
 
-        // First tap reveals door 0 with "Peek-a-boo! <Animal>!"
+        // First tap reveals door 0 with bare animal name (no "Peek-a-boo!" prefix)
         composeTestRule.onNodeWithTag("peekaboo_door_0").performClick()
         assertEquals(1, fakeAudio.spokenAnimals.size)
-        val (firstId, firstText, firstNote) = fakeAudio.spokenAnimals[0]
-        assertTrue("Expected Peek-a-boo announcement, got: $firstText", firstText.startsWith("Peek-a-boo! "))
+        val (firstId, firstText) = fakeAudio.spokenAnimals[0]
+        assertFalse("Expected bare animal name without Peek-a-boo prefix, got: $firstText", firstText.contains("Peek-a-boo"))
 
-        // Re-tap already-open door 0 replays just the animal name + same animalId
+        // Re-tap replays the exact same name + animalId
         composeTestRule.onNodeWithTag("peekaboo_door_0").performClick()
         assertEquals(2, fakeAudio.spokenAnimals.size)
-        val (secondId, secondText, secondNote) = fakeAudio.spokenAnimals[1]
-        assertEquals(firstId, secondId)
-        assertEquals(firstNote, secondNote)
-        assertFalse("Expected name only on re-tap, got: $secondText", secondText.startsWith("Peek-a-boo!"))
-        assertEquals("Peek-a-boo! $secondText!", firstText)
+        assertEquals(firstId to firstText, fakeAudio.spokenAnimals[1])
 
-        // Hide Again closes all doors, plays POP, and announces Hide again!
+        // Hide Again closes all doors and plays POP with zero TTS prompts
         composeTestRule.onNodeWithTag("peekaboo_hide_again_button").performClick()
         assertTrue(fakeAudio.effects.contains(SoundEffect.POP))
-        assertTrue(fakeAudio.spokenPrompts.contains("Hide again!"))
-
-        // Tapping door 0 after Hide Again announces Peek-a-boo! again (proves door closed)
-        composeTestRule.onNodeWithTag("peekaboo_door_0").performClick()
-        assertEquals(3, fakeAudio.spokenAnimals.size)
-        assertTrue(fakeAudio.spokenAnimals[2].second.startsWith("Peek-a-boo! "))
+        assertTrue("Expected zero spoken prompts on Hide Again, got: ${fakeAudio.spokenPrompts}", fakeAudio.spokenPrompts.isEmpty())
     }
 }

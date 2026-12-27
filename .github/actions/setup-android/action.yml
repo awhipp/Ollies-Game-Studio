@@ -15,6 +15,15 @@ runs:
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@v5
 
+    # Robolectric caches its ~200MB android-all-instrumented jars in ~/.m2 instead of ~/.gradle.
+    - name: Cache Robolectric SDK jars
+      uses: actions/cache@v6
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: ${{ runner.os }}-robolectric-m2-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/robolectric.properties') }}
+        restore-keys: |
+          ${{ runner.os }}-robolectric-m2-
+
     - name: Ensure Android SDK 37 is installed
       shell: bash
       run: |
