@@ -341,4 +341,16 @@
     <string name="lilypadhop_scenery_dragonfly_description">Dragonfly. Tap for a high chime!</string>
     <string name="lilypadhop_scenery_cattails_description">Cattails. Tap for a soft chime!</string>
     <string name="lilypadhop_scenery_cloud_description">Smiling cloud. Tap for water sparkles!</string>
+
+    <!-- Shape Sorter Train strings -->
+    <string name="gamelet_shapetrain_title">Shape Train</string>
+    <string name="gamelet_shapetrain_subtitle">Match chunky shapes into train cars</string>
+    <string name="shapetrain_engine_description">Train engine. Tap to toot the whistle!</string>
+    <string name="shapetrain_slot_open_description">%1$s car cutout. Drop or tap matching shape here!</string>
+    <string name="shapetrain_slot_filled_description">%1$s block loaded in train car.</string>
+    <string name="shapetrain_tray_description">%1$s shape block. Drag or tap to match!</string>
+    <plurals name="shapetrain_count_description">
+        <item quantity="one">Loaded 1 train</item>
+        <item quantity="other">Loaded %1$d trains</item>
+    </plurals>
 </resources>
