@@ -2,7 +2,6 @@ package com.example.ui.stage
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -102,7 +101,7 @@ fun GameletStageFrame(
                 .height(StageHeaderHeight)
                 .padding(horizontal = 20.dp),
         ) {
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = !isLocked,
                 enter = fadeIn(),
                 exit = fadeOut(),
