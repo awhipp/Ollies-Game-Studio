@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Collections
 import kotlin.math.PI
@@ -30,20 +31,37 @@ enum class SoundEffect {
     BUS_HONK,
     FIRE_TRUCK_BELL,
     CROSSING_DING,
+    CHOMP,
+    SWITCH_CLICK,
+    DOORBELL_CHIME,
+    GEAR_CLICK,
+    ZIPPER_ZIP,
+    LATCH_SNAP,
+}
+
+enum class DrumInstrument(val id: String) {
+    BOOM_DRUM("boom_drum"),
+    SNARE("snare"),
+    CYMBAL("cymbal"),
+    WOODBLOCK("woodblock"),
+    TAMBOURINE("tambourine"),
+    TRIANGLE("triangle"),
 }
 
 /**
- * Generates warm, toddler-friendly marimba and playful chime effects in memory
- * using PCM synthesis. Works 100% offline with zero external audio assets.
+ * Generates warm, toddler-friendly marimba, percussion, and playful chime effects
+ * in memory using PCM synthesis. Works 100% offline with zero external audio assets.
  *
- * Uses a 10-slot reusable MODE_STATIC AudioTrack cache for pentatonic notes so
- * rapid xylophone glissandos, 1–10 counting chimes, and multi-touch never leak
- * or exhaust mixer slots.
+ * Keeps worst-case live AudioTrack count <= 28 (10 pentatonic notes + 6 dedicated
+ * drum voices + LRU-capped 8 cached SFX slots + up to 4 one-shot tracks) so rapid
+ * multi-touch drumming and xylophone glissandos stay stutter-free without exhausting
+ * AudioFlinger mixer slots.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayfulSoundSynth {
 
     private val noteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(2))
+    private val drumScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(MAX_CONCURRENT_DRUMS))
     private val effectScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(MAX_CONCURRENT_EFFECTS))
 
     // C-major pentatonic scale (C5, D5, E5, G5, A5, C6, D6, E6, G6, A6)
@@ -71,12 +89,27 @@ class PlayfulSoundSynth {
         SoundEffect.BUS_HONK,
         SoundEffect.FIRE_TRUCK_BELL,
         SoundEffect.CROSSING_DING,
+        SoundEffect.CHOMP,
+        SoundEffect.SWITCH_CLICK,
+        SoundEffect.DOORBELL_CHIME,
+        SoundEffect.GEAR_CLICK,
+        SoundEffect.ZIPPER_ZIP,
+        SoundEffect.LATCH_SNAP,
     )
     private val effectBuffers: Map<SoundEffect, ShortArray> = SoundEffect.entries.associateWith { effect ->
         synthesizeEffectPcm(effect)
     }
-    private val cachedEffectTracks: MutableMap<SoundEffect, AudioTrack?> = mutableMapOf()
-    private val cachedEffectLocks: Map<SoundEffect, Any> = cachedEffects.associateWith { Any() }
+    // Single lock guards lookup, allocation-on-miss, play/reload, and LRU eviction so eviction is race-free and deadlock-free.
+    private val cachedEffectCacheLock = Any()
+    private val cachedEffectTracks: LinkedHashMap<SoundEffect, AudioTrack> =
+        LinkedHashMap(16, 0.75f, true)
+
+    private val drumBuffers: Array<ShortArray> = Array(DrumInstrument.entries.size) { index ->
+        synthesizeDrumPcm(DrumInstrument.entries[index], SAMPLE_RATE)
+    }
+    // Fixed-size array indexed by ordinal is safe under per-slot locks (unlike LinkedHashMap).
+    private val drumTracks: Array<AudioTrack?> = arrayOfNulls(DrumInstrument.entries.size)
+    private val drumLocks: Array<Any> = Array(DrumInstrument.entries.size) { Any() }
 
     private val noteBuffers: Array<ShortArray> = Array(pentatonicHz.size) { index ->
         synthesizeMarimba(freq = pentatonicHz[index], durationMs = NOTE_DURATION_MS, volume = 0.44)
@@ -94,6 +127,15 @@ class PlayfulSoundSynth {
         val slot = Math.floorMod(noteIndex, pentatonicHz.size)
         noteScope.launch {
             playCachedNote(slot)
+        }
+    }
+
+    fun playDrum(instrument: DrumInstrument) {
+        if (released) return
+        val slot = instrument.ordinal
+        val pcm = drumBuffers[slot]
+        drumScope.launch {
+            playCachedDrum(slot, pcm)
         }
     }
 
@@ -170,11 +212,18 @@ class PlayfulSoundSynth {
         SoundEffect.BUS_HONK,
         SoundEffect.FIRE_TRUCK_BELL,
         SoundEffect.CROSSING_DING -> synthesizeVehicleSfxPcm(effect, SAMPLE_RATE)
+        SoundEffect.CHOMP -> synthesizeChompPcm(SAMPLE_RATE)
+        SoundEffect.SWITCH_CLICK,
+        SoundEffect.DOORBELL_CHIME,
+        SoundEffect.GEAR_CLICK,
+        SoundEffect.ZIPPER_ZIP,
+        SoundEffect.LATCH_SNAP -> synthesizeBusyBoardSfxPcm(effect, SAMPLE_RATE)
     }
 
     fun release() {
         released = true
         noteScope.cancel()
+        drumScope.cancel()
         effectScope.cancel()
         for (slot in noteTracks.indices) {
             synchronized(noteLocks[slot]) {
@@ -183,21 +232,73 @@ class PlayfulSoundSynth {
                 safeStopAndRelease(track)
             }
         }
-        for ((effect, lock) in cachedEffectLocks) {
-            synchronized(lock) {
-                val track = cachedEffectTracks.remove(effect)
+        for (slot in drumTracks.indices) {
+            synchronized(drumLocks[slot]) {
+                val track = drumTracks[slot]
+                drumTracks[slot] = null
                 safeStopAndRelease(track)
             }
         }
+        val evictedEffects = synchronized(cachedEffectCacheLock) {
+            cachedEffectTracks.values.toList().also { cachedEffectTracks.clear() }
+        }
+        evictedEffects.forEach { safeStopAndRelease(it) }
         val toRelease = synchronized(activeEffectTracks) {
             activeEffectTracks.toList().also { activeEffectTracks.clear() }
         }
         toRelease.forEach { safeStopAndRelease(it) }
     }
 
+    private fun createInitializedStaticTrack(samples: ShortArray): AudioTrack? {
+        val track = createStaticTrack(samples) ?: return null
+        return try {
+            if (track.state != AudioTrack.STATE_INITIALIZED) {
+                safeStopAndRelease(track)
+                return null
+            }
+            val written = track.write(samples, 0, samples.size)
+            if (written < 0) {
+                safeStopAndRelease(track)
+                null
+            } else {
+                track
+            }
+        } catch (_: Throwable) {
+            safeStopAndRelease(track)
+            null
+        }
+    }
+
+    private fun playCachedDrum(slot: Int, samples: ShortArray) {
+        synchronized(drumLocks[slot]) {
+            if (released) return
+            try {
+                val existing = drumTracks[slot]
+                val track = if (existing != null && existing.state == AudioTrack.STATE_INITIALIZED) {
+                    if (existing.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                        existing.stop()
+                    }
+                    existing.reloadStaticData()
+                    existing
+                } else {
+                    safeStopAndRelease(existing)
+                    createInitializedStaticTrack(samples).also {
+                        drumTracks[slot] = it
+                    }
+                }
+                if (!released) {
+                    track?.play()
+                }
+            } catch (_: Throwable) {
+                safeStopAndRelease(drumTracks[slot])
+                drumTracks[slot] = null
+            }
+        }
+    }
+
     private fun playCachedEffect(effect: SoundEffect, samples: ShortArray) {
-        val lock = cachedEffectLocks[effect] ?: return
-        synchronized(lock) {
+        val toRelease = mutableListOf<AudioTrack>()
+        synchronized(cachedEffectCacheLock) {
             if (released) return
             try {
                 val existing = cachedEffectTracks[effect]
@@ -208,19 +309,30 @@ class PlayfulSoundSynth {
                     existing.reloadStaticData()
                     existing
                 } else {
-                    safeStopAndRelease(existing)
-                    createStaticTrack(samples)?.also {
-                        it.write(samples, 0, samples.size)
-                        cachedEffectTracks[effect] = it
+                    if (existing != null) {
+                        cachedEffectTracks.remove(effect)
+                        toRelease += existing
+                    }
+                    // Evict before allocating so live AudioTrack count stays strictly <= MAX_CACHED_EFFECT_TRACKS
+                    val iterator = cachedEffectTracks.entries.iterator()
+                    while (cachedEffectTracks.size >= MAX_CACHED_EFFECT_TRACKS && iterator.hasNext()) {
+                        val eldest = iterator.next()
+                        iterator.remove()
+                        toRelease += eldest.value
+                    }
+                    createInitializedStaticTrack(samples)?.also { created ->
+                        cachedEffectTracks[effect] = created
                     }
                 }
+
                 if (!released) {
                     track?.play()
                 }
             } catch (_: Throwable) {
-                safeStopAndRelease(cachedEffectTracks.remove(effect))
+                cachedEffectTracks.remove(effect)?.let { toRelease += it }
             }
         }
+        toRelease.forEach { safeStopAndRelease(it) }
     }
 
     private fun playCachedNote(slot: Int) {
@@ -390,22 +502,29 @@ class PlayfulSoundSynth {
             .build()
     }
 
-    private fun playOneShotPcm(samples: ShortArray) {
+    private suspend fun playOneShotPcm(samples: ShortArray) {
         if (samples.isEmpty() || released) return
         var track: AudioTrack? = null
         try {
-            track = createStaticTrack(samples) ?: return
-            if (released) {
+            track = createInitializedStaticTrack(samples) ?: return
+            val registered = synchronized(activeEffectTracks) {
+                if (released) {
+                    false
+                } else {
+                    activeEffectTracks.add(track)
+                    true
+                }
+            }
+            if (!registered) {
                 safeStopAndRelease(track)
+                track = null
                 return
             }
-            activeEffectTracks.add(track)
-            track.write(samples, 0, samples.size)
             track.play()
             val durationMs = (samples.size * 1000L) / SAMPLE_RATE
-            Thread.sleep(durationMs + 45L)
+            delay(durationMs + 45L)
         } catch (_: Throwable) {
-            // Gracefully ignore if audio hardware is unavailable (e.g., unit tests/headless env)
+            // Gracefully ignore if audio hardware is unavailable or coroutine cancelled
         } finally {
             if (track != null) {
                 activeEffectTracks.remove(track)
@@ -429,6 +548,8 @@ class PlayfulSoundSynth {
         private const val SAMPLE_RATE = 22050
         private const val NOTE_DURATION_MS = 280
         private const val MAX_CONCURRENT_EFFECTS = 4
+        private const val MAX_CONCURRENT_DRUMS = 6
+        private const val MAX_CACHED_EFFECT_TRACKS = 8
     }
 }
 
@@ -580,4 +701,303 @@ private fun synthCrossingDing(sampleRate: Int): ShortArray {
         gapMs = 95,
         sampleRate = sampleRate,
     )
+}
+
+/**
+ * Generates a playful, toddler-friendly double "nom-chomp!" sound effect using
+ * warm filtered noise crunches paired with a gentle resonant bite pop.
+ */
+internal fun synthesizeChompPcm(
+    sampleRate: Int = 22050,
+): ShortArray {
+    val rng = Random(416)
+    fun singleCrunch(durationMs: Int, startHz: Double, endHz: Double): ShortArray {
+        val count = (sampleRate * durationMs) / 1000
+        val out = ShortArray(count)
+        var filtered = 0.0
+        var phase = 0.0
+        for (i in 0 until count) {
+            val p = i.toDouble() / count.coerceAtLeast(1)
+            val env = sin(PI * p) * exp(-p * 1.4)
+            val freq = startHz + (endHz - startHz) * p
+            phase += 2.0 * PI * freq / sampleRate
+            val pop = sin(phase) * 0.42
+            val rawNoise = rng.nextDouble(-1.0, 1.0)
+            filtered = filtered * 0.65 + rawNoise * 0.35
+            out[i] = ((pop + filtered * 0.56) * env * 0.78).toSafeShort()
+        }
+        return out
+    }
+
+    return concatPcmWithGap(
+        parts = listOf(
+            singleCrunch(durationMs = 82, startHz = 290.0, endHz = 135.0),
+            singleCrunch(durationMs = 90, startHz = 330.0, endHz = 145.0),
+        ),
+        gapMs = 55,
+        sampleRate = sampleRate,
+    )
+}
+
+/**
+ * Generates warm, toddler-safe offline PCM waveforms for all 6 Toybox Drum Band
+ * percussion voices. Exposed internally for deterministic JVM verification.
+ */
+internal fun synthesizeDrumPcm(
+    instrument: DrumInstrument,
+    sampleRate: Int = 22050,
+): ShortArray = when (instrument) {
+    DrumInstrument.BOOM_DRUM -> synthBoomDrum(sampleRate)
+    DrumInstrument.SNARE -> synthSnare(sampleRate)
+    DrumInstrument.CYMBAL -> synthCymbal(sampleRate)
+    DrumInstrument.WOODBLOCK -> synthWoodblock(sampleRate)
+    DrumInstrument.TAMBOURINE -> synthTambourine(sampleRate)
+    DrumInstrument.TRIANGLE -> synthTriangle(sampleRate)
+}
+
+private fun synthBoomDrum(sampleRate: Int): ShortArray {
+    val count = (sampleRate * 220) / 1000
+    val out = ShortArray(count)
+    var phase = 0.0
+    for (i in 0 until count) {
+        val t = i.toDouble() / sampleRate
+        val freq = 54.0 + 96.0 * exp(-t * 40.0)
+        phase += 2.0 * PI * freq / sampleRate
+        val attack = (i / (sampleRate * 0.004)).coerceAtMost(1.0)
+        val decay = exp(-t * 11.5)
+        val fadeOut = ((count - i) / (sampleRate * 0.02)).coerceIn(0.0, 1.0)
+        val tone = sin(phase) + 0.25 * sin(phase * 2.0) * exp(-t * 18.0)
+        out[i] = (tone * attack * decay * fadeOut * 0.62).toSafeShort()
+    }
+    return out
+}
+
+private fun synthSnare(sampleRate: Int): ShortArray {
+    val count = (sampleRate * 160) / 1000
+    val out = ShortArray(count)
+    val rng = Random(519)
+    var filtered = 0.0
+    var phase = 0.0
+    for (i in 0 until count) {
+        val t = i.toDouble() / sampleRate
+        val freq = 175.0 + 95.0 * exp(-t * 28.0)
+        phase += 2.0 * PI * freq / sampleRate
+        val attack = (i / (sampleRate * 0.003)).coerceAtMost(1.0)
+        val body = sin(phase) * exp(-t * 18.0) * 0.48
+        val raw = rng.nextDouble(-1.0, 1.0)
+        filtered = filtered * 0.58 + raw * 0.42
+        val wires = (raw - filtered * 0.45) * exp(-t * 21.0) * 0.46
+        val fadeOut = ((count - i) / (sampleRate * 0.015)).coerceIn(0.0, 1.0)
+        out[i] = ((body + wires) * attack * fadeOut * 0.72).toSafeShort()
+    }
+    return out
+}
+
+private fun synthCymbal(sampleRate: Int): ShortArray {
+    val count = (sampleRate * 340) / 1000
+    val out = ShortArray(count)
+    val rng = Random(619)
+    var lowpass = 0.0
+    // Inharmonic bronze shimmer ratios without piercing Nyquist energy
+    val partials = doubleArrayOf(823.0, 1179.0, 1697.0, 2341.0)
+    for (i in 0 until count) {
+        val t = i.toDouble() / sampleRate
+        val attack = (i / (sampleRate * 0.006)).coerceAtMost(1.0)
+        val decay = exp(-t * 6.8)
+        val fadeOut = ((count - i) / (sampleRate * 0.045)).coerceIn(0.0, 1.0)
+        var ring = 0.0
+        partials.forEachIndexed { idx, hz ->
+            ring += sin(2.0 * PI * hz * t) * (0.30 / (idx + 1))
+        }
+        val raw = rng.nextDouble(-1.0, 1.0)
+        lowpass = lowpass * 0.62 + raw * 0.38
+        out[i] = ((ring + lowpass * 0.16) * attack * decay * fadeOut * 0.56).toSafeShort()
+    }
+    return out
+}
+
+private fun synthWoodblock(sampleRate: Int): ShortArray {
+    val count = (sampleRate * 95) / 1000
+    val out = ShortArray(count)
+    for (i in 0 until count) {
+        val t = i.toDouble() / sampleRate
+        val attack = (i / (sampleRate * 0.002)).coerceAtMost(1.0)
+        val decay = exp(-t * 42.0)
+        val fadeOut = ((count - i) / (sampleRate * 0.01)).coerceIn(0.0, 1.0)
+        val knock = sin(2.0 * PI * 760.0 * t) + 0.45 * sin(2.0 * PI * 1165.0 * t) * exp(-t * 58.0)
+        out[i] = (knock * attack * decay * fadeOut * 0.50).toSafeShort()
+    }
+    return out
+}
+
+private fun synthTambourine(sampleRate: Int): ShortArray {
+    val count = (sampleRate * 240) / 1000
+    val out = ShortArray(count)
+    val rng = Random(719)
+    val jingleHits = listOf(0.0, 0.055, 0.115)
+    var smoothed = 0.0
+    for (i in 0 until count) {
+        val t = i.toDouble() / sampleRate
+        val tapAttack = (i / (sampleRate * 0.004)).coerceAtMost(1.0)
+        val tap = sin(2.0 * PI * 240.0 * t) * tapAttack * exp(-t * 32.0) * 0.36
+        val raw = rng.nextDouble(-1.0, 1.0)
+        // Gentle low-pass smoothing removes harsh Nyquist clicks
+        smoothed = smoothed * 0.58 + raw * 0.42
+        var jingleEnv = 0.0
+        for (hitT in jingleHits) {
+            val dt = t - hitT
+            if (dt >= 0.0) {
+                val attack = (dt / 0.008).coerceAtMost(1.0)
+                jingleEnv += attack * exp(-dt * 28.0) * 0.42
+            }
+        }
+        val jingleTone = (sin(2.0 * PI * 2640.0 * t) * 0.28 + sin(2.0 * PI * 3520.0 * t) * 0.18)
+        val fadeOut = ((count - i) / (sampleRate * 0.03)).coerceIn(0.0, 1.0)
+        out[i] = ((tap + (smoothed * 0.32 + jingleTone) * jingleEnv) * fadeOut * 0.72).toSafeShort()
+    }
+    return out
+}
+
+private fun synthTriangle(sampleRate: Int): ShortArray {
+    val count = (sampleRate * 320) / 1000
+    val out = ShortArray(count)
+    for (i in 0 until count) {
+        val t = i.toDouble() / sampleRate
+        val attack = (i / (sampleRate * 0.002)).coerceAtMost(1.0)
+        val decay = exp(-t * 7.2)
+        val fadeOut = ((count - i) / (sampleRate * 0.035)).coerceIn(0.0, 1.0)
+        val bell = sin(2.0 * PI * 1568.0 * t) +
+            0.48 * sin(2.0 * PI * 2637.0 * t) * exp(-t * 9.5) +
+            0.22 * sin(2.0 * PI * 3951.0 * t) * exp(-t * 14.0)
+        out[i] = (bell / 1.7 * attack * decay * fadeOut * 0.46).toSafeShort()
+    }
+    return out
+}
+
+/**
+ * Generates crisp, gentle, toddler-safe offline PCM waveforms for the Toddler Busy
+ * Board tactile gadgets. Exposed internally for deterministic JVM verification.
+ */
+internal fun synthesizeBusyBoardSfxPcm(
+    effect: SoundEffect,
+    sampleRate: Int = 22050,
+): ShortArray = when (effect) {
+    SoundEffect.SWITCH_CLICK -> synthSwitchClick(sampleRate)
+    SoundEffect.DOORBELL_CHIME -> synthDoorbellChime(sampleRate)
+    SoundEffect.GEAR_CLICK -> synthGearClick(sampleRate)
+    SoundEffect.ZIPPER_ZIP -> synthZipperZip(sampleRate)
+    SoundEffect.LATCH_SNAP -> synthLatchSnap(sampleRate)
+    else -> ShortArray(0)
+}
+
+private fun synthSwitchClick(sampleRate: Int): ShortArray {
+    // Tactile double plastic rocker snap (tick-tock)
+    fun clickPop(durMs: Int, startHz: Double, endHz: Double, gain: Double): ShortArray {
+        val count = (sampleRate * durMs) / 1000
+        val out = ShortArray(count)
+        var phase = 0.0
+        for (i in 0 until count) {
+            val p = i.toDouble() / (count - 1).coerceAtLeast(1)
+            val freq = startHz + (endHz - startHz) * p
+            phase += 2.0 * PI * freq / sampleRate
+            val env = sin(PI * p) * exp(-p * 2.4)
+            out[i] = (sin(phase) * env * gain).toSafeShort()
+        }
+        return out
+    }
+    return concatPcmWithGap(
+        parts = listOf(clickPop(24, 1450.0, 620.0, 0.86), clickPop(28, 920.0, 410.0, 0.74)),
+        gapMs = 14,
+        sampleRate = sampleRate,
+    )
+}
+
+private fun synthDoorbellChime(sampleRate: Int): ShortArray {
+    // Friendly classic two-tone "ding-dong" doorbell (E5 -> C5)
+    fun chimeNote(durMs: Int, freq: Double): ShortArray {
+        val count = (sampleRate * durMs) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / sampleRate
+            val attack = (i / (sampleRate * 0.005)).coerceAtMost(1.0)
+            val decay = exp(-t * 6.5)
+            val fadeOut = ((count - 1 - i) / (sampleRate * 0.035)).coerceIn(0.0, 1.0)
+            val tone = sin(2.0 * PI * freq * t) + 0.30 * sin(2.0 * PI * freq * 2.0 * t) * exp(-t * 14.0)
+            out[i] = (tone / 1.3 * attack * decay * fadeOut * 0.48).toSafeShort()
+        }
+        return out
+    }
+    return concatPcmWithGap(
+        parts = listOf(chimeNote(190, 659.25), chimeNote(260, 523.25)),
+        gapMs = 35,
+        sampleRate = sampleRate,
+    )
+}
+
+private fun synthGearClick(sampleRate: Int): ShortArray {
+    // Crisp wooden ratchet tick matched to neighboring toybox SFX loudness
+    val count = (sampleRate * 42) / 1000
+    val out = ShortArray(count)
+    for (i in 0 until count) {
+        val p = i.toDouble() / (count - 1).coerceAtLeast(1)
+        val t = i.toDouble() / sampleRate
+        val env = sin(PI * p) * exp(-p * 2.4)
+        val tone = sin(2.0 * PI * 680.0 * t) + 0.35 * sin(2.0 * PI * 1020.0 * t)
+        out[i] = (tone / 1.35 * env * 0.88).toSafeShort()
+    }
+    return out
+}
+
+private fun synthZipperZip(sampleRate: Int): ShortArray {
+    // Cheerful ascending mini zipper teeth flutter with exact zero endpoints
+    val tooth = fun(baseHz: Double): ShortArray {
+        val count = (sampleRate * 16) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val p = i.toDouble() / (count - 1).coerceAtLeast(1)
+            val t = i.toDouble() / sampleRate
+            val env = sin(PI * p)
+            out[i] = (sin(2.0 * PI * baseHz * t) * env * 0.27).toSafeShort()
+        }
+        return out
+    }
+    return concatPcmWithGap(
+        parts = listOf(tooth(580.0), tooth(710.0), tooth(860.0), tooth(1020.0)),
+        gapMs = 6,
+        sampleRate = sampleRate,
+    )
+}
+
+private fun synthLatchSnap(sampleRate: Int): ShortArray {
+    // Chunky wooden bolt slide (DC-free windowed filtered noise) + thunk
+    val slideCount = (sampleRate * 48) / 1000
+    val rawSlide = DoubleArray(slideCount)
+    val windows = DoubleArray(slideCount)
+    val rng = Random(810)
+    var smoothed = 0.0
+    var weightedSum = 0.0
+    var weightSum = 0.0
+    for (i in 0 until slideCount) {
+        val p = i.toDouble() / (slideCount - 1).coerceAtLeast(1)
+        val w = sin(PI * p)
+        smoothed = smoothed * 0.72 + rng.nextDouble(-1.0, 1.0) * 0.28
+        rawSlide[i] = smoothed
+        windows[i] = w
+        weightedSum += smoothed * w
+        weightSum += w
+    }
+    val offset = if (weightSum > 0.0) weightedSum / weightSum else 0.0
+    val slide = ShortArray(slideCount)
+    for (i in 0 until slideCount) {
+        slide[i] = ((rawSlide[i] - offset) * windows[i] * 0.50).toSafeShort()
+    }
+    val thunkCount = (sampleRate * 42) / 1000
+    val thunk = ShortArray(thunkCount)
+    var phase = 0.0
+    for (i in 0 until thunkCount) {
+        val p = i.toDouble() / (thunkCount - 1).coerceAtLeast(1)
+        phase += 2.0 * PI * (340.0 - 160.0 * p) / sampleRate
+        thunk[i] = (sin(phase) * sin(PI * p) * exp(-p * 2.0) * 0.72).toSafeShort()
+    }
+    return concatPcmWithGap(parts = listOf(slide, thunk), gapMs = 8, sampleRate = sampleRate)
 }

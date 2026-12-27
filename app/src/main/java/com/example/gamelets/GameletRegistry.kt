@@ -16,9 +16,15 @@ import com.example.gamelets.blocks.BlockTowerBadgeIllustration
 import com.example.gamelets.blocks.BlockTowerGameletScreen
 import com.example.gamelets.bubbles.BubblePopBadgeIllustration
 import com.example.gamelets.bubbles.BubblePopGameletScreen
+import com.example.gamelets.busyboard.BusyBoardBadgeIllustration
+import com.example.gamelets.busyboard.BusyBoardGameletScreen
 import com.example.gamelets.coloring.ColoringGameletScreen
 import com.example.gamelets.countingjar.CountingJarBadgeIllustration
 import com.example.gamelets.countingjar.CountingJarGameletScreen
+import com.example.gamelets.drums.DrumBandBadgeIllustration
+import com.example.gamelets.drums.DrumBandGameletScreen
+import com.example.gamelets.feedfriend.FeedFriendBadgeIllustration
+import com.example.gamelets.feedfriend.FeedFriendGameletScreen
 import com.example.gamelets.garden.GardenBadgeIllustration
 import com.example.gamelets.garden.GardenGameletScreen
 import com.example.gamelets.learn.AnimalIllustration
@@ -35,6 +41,8 @@ import com.example.gamelets.peekaboo.PeekabooBadgeIllustration
 import com.example.gamelets.peekaboo.PeekabooGameletScreen
 import com.example.gamelets.popup.PopupToyBadgeIllustration
 import com.example.gamelets.popup.PopupToyGameletScreen
+import com.example.gamelets.sillyface.SillyFaceBadgeIllustration
+import com.example.gamelets.sillyface.SillyFaceGameletScreen
 import com.example.gamelets.stickers.StickerBadgeIllustration
 import com.example.gamelets.stickers.StickerSceneGameletScreen
 import com.example.gamelets.wash.WashAndShineGameletScreen
@@ -57,6 +65,15 @@ import com.example.ui.theme.ToyCobaltSoft
 import com.example.ui.theme.ToyCoral
 import com.example.ui.theme.ToyCoralDeep
 import com.example.ui.theme.ToyCoralSoft
+import com.example.ui.theme.ToyCrimson
+import com.example.ui.theme.ToyCrimsonDeep
+import com.example.ui.theme.ToyCrimsonSoft
+import com.example.ui.theme.ToyEmerald
+import com.example.ui.theme.ToyEmeraldDeep
+import com.example.ui.theme.ToyEmeraldSoft
+import com.example.ui.theme.ToyHoney
+import com.example.ui.theme.ToyHoneyDeep
+import com.example.ui.theme.ToyHoneySoft
 import com.example.ui.theme.ToyIndigo
 import com.example.ui.theme.ToyIndigoDeep
 import com.example.ui.theme.ToyIndigoSoft
@@ -81,6 +98,9 @@ import com.example.ui.theme.ToySkySoft
 import com.example.ui.theme.ToySun
 import com.example.ui.theme.ToySunDeep
 import com.example.ui.theme.ToySunSoft
+import com.example.ui.theme.ToyTangerine
+import com.example.ui.theme.ToyTangerineDeep
+import com.example.ui.theme.ToyTangerineSoft
 import com.example.ui.theme.ToyTeal
 import com.example.ui.theme.ToyTealDeep
 import com.example.ui.theme.ToyTealSoft
@@ -101,6 +121,7 @@ object GameletRegistry {
     val allGamelets: List<GameletDefinition> = listOf(
         GameletDefinition(
             id = "coloring",
+            category = GameletCategory.ART,
             titleRes = R.string.gamelet_coloring_title,
             subtitleRes = R.string.gamelet_coloring_subtitle,
             primaryColor = ToyCoral,
@@ -111,6 +132,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "animals",
+            category = GameletCategory.LEARN,
             titleRes = R.string.gamelet_animals_title,
             subtitleRes = R.string.gamelet_animals_subtitle,
             primaryColor = ToyMeadow,
@@ -121,6 +143,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "colors",
+            category = GameletCategory.LEARN,
             titleRes = R.string.gamelet_colors_title,
             subtitleRes = R.string.gamelet_colors_subtitle,
             primaryColor = ToySky,
@@ -137,6 +160,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "shapes",
+            category = GameletCategory.LEARN,
             titleRes = R.string.gamelet_shapes_title,
             subtitleRes = R.string.gamelet_shapes_subtitle,
             primaryColor = ToyBerry,
@@ -153,6 +177,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "xylophone",
+            category = GameletCategory.MUSIC_SENSORY,
             titleRes = R.string.gamelet_xylophone_title,
             subtitleRes = R.string.gamelet_xylophone_subtitle,
             primaryColor = ToyTeal,
@@ -163,6 +188,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "peekaboo",
+            category = GameletCategory.PLAY_SURPRISE,
             titleRes = R.string.gamelet_peekaboo_title,
             subtitleRes = R.string.gamelet_peekaboo_subtitle,
             primaryColor = ToyOrange,
@@ -173,6 +199,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "bubbles",
+            category = GameletCategory.MUSIC_SENSORY,
             titleRes = R.string.gamelet_bubbles_title,
             subtitleRes = R.string.gamelet_bubbles_subtitle,
             primaryColor = ToyPink,
@@ -183,6 +210,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "blocks",
+            category = GameletCategory.PLAY_SURPRISE,
             titleRes = R.string.gamelet_blocks_title,
             subtitleRes = R.string.gamelet_blocks_subtitle,
             primaryColor = ToyBrown,
@@ -193,6 +221,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "countingjar",
+            category = GameletCategory.LEARN,
             titleRes = R.string.gamelet_countingjar_title,
             subtitleRes = R.string.gamelet_countingjar_subtitle,
             primaryColor = ToySun,
@@ -204,6 +233,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "popup",
+            category = GameletCategory.PLAY_SURPRISE,
             titleRes = R.string.gamelet_popup_title,
             subtitleRes = R.string.gamelet_popup_subtitle,
             primaryColor = ToyIndigo,
@@ -214,6 +244,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "garden",
+            category = GameletCategory.LEARN,
             titleRes = R.string.gamelet_garden_title,
             subtitleRes = R.string.gamelet_garden_subtitle,
             primaryColor = ToyLime,
@@ -225,6 +256,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "stickers",
+            category = GameletCategory.ART,
             titleRes = R.string.gamelet_stickers_title,
             subtitleRes = R.string.gamelet_stickers_subtitle,
             primaryColor = ToyRaspberry,
@@ -235,6 +267,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "minitown",
+            category = GameletCategory.PLAY_SURPRISE,
             titleRes = R.string.gamelet_minitown_title,
             subtitleRes = R.string.gamelet_minitown_subtitle,
             primaryColor = ToyCobalt,
@@ -245,6 +278,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "paintbycolor",
+            category = GameletCategory.ART,
             titleRes = R.string.gamelet_paintbycolor_title,
             subtitleRes = R.string.gamelet_paintbycolor_subtitle,
             primaryColor = ToyViolet,
@@ -255,6 +289,7 @@ object GameletRegistry {
         ),
         GameletDefinition(
             id = "wash",
+            category = GameletCategory.ART,
             titleRes = R.string.gamelet_wash_title,
             subtitleRes = R.string.gamelet_wash_subtitle,
             primaryColor = ToyAqua,
@@ -262,6 +297,51 @@ object GameletRegistry {
             softBgColor = ToyAquaSoft,
             badgeContent = { mod -> WashBadgeIllustration(mod) },
             content = { audio -> WashAndShineGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "sillyface",
+            category = GameletCategory.ART,
+            titleRes = R.string.gamelet_sillyface_title,
+            subtitleRes = R.string.gamelet_sillyface_subtitle,
+            primaryColor = ToyTangerine,
+            shadowColor = ToyTangerineDeep,
+            softBgColor = ToyTangerineSoft,
+            badgeContent = { mod -> SillyFaceBadgeIllustration(mod) },
+            content = { audio -> SillyFaceGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "feedfriend",
+            category = GameletCategory.PLAY_SURPRISE,
+            titleRes = R.string.gamelet_feedfriend_title,
+            subtitleRes = R.string.gamelet_feedfriend_subtitle,
+            primaryColor = ToyEmerald,
+            shadowColor = ToyEmeraldDeep,
+            softBgColor = ToyEmeraldSoft,
+            badgeContent = { mod -> FeedFriendBadgeIllustration(mod) },
+            content = { audio -> FeedFriendGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "drums",
+            category = GameletCategory.MUSIC_SENSORY,
+            titleRes = R.string.gamelet_drums_title,
+            subtitleRes = R.string.gamelet_drums_subtitle,
+            primaryColor = ToyCrimson,
+            shadowColor = ToyCrimsonDeep,
+            softBgColor = ToyCrimsonSoft,
+            badgeContent = { mod -> DrumBandBadgeIllustration(mod) },
+            content = { audio -> DrumBandGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "busyboard",
+            category = GameletCategory.MUSIC_SENSORY,
+            titleRes = R.string.gamelet_busyboard_title,
+            subtitleRes = R.string.gamelet_busyboard_subtitle,
+            primaryColor = ToyHoney,
+            shadowColor = ToyHoneyDeep,
+            softBgColor = ToyHoneySoft,
+            contentColor = InkNavy,
+            badgeContent = { mod -> BusyBoardBadgeIllustration(mod) },
+            content = { audio -> BusyBoardGameletScreen(audio = audio) },
         ),
     )
 

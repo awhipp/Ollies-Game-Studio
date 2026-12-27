@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.BuildConfig
 import com.example.R
+import com.example.audio.DrumInstrument
 import com.example.audio.SoundEffect
 import com.example.audio.StudioAudioEngine
 import com.example.audio.VoiceMode
@@ -81,6 +82,10 @@ fun OlliesStudioApp(
             override fun speakAnimal(animalId: String, text: String) {
                 audioEngine.speakAnimal(animalId, text)
             }
+
+            override fun playDrum(instrument: DrumInstrument) {
+                audioEngine.playDrum(instrument)
+            }
         }
     }
 
@@ -99,6 +104,18 @@ fun OlliesStudioApp(
         if (gamelet == null) {
             StudioHubScreen(
                 gamelets = GameletRegistry.allGamelets,
+                selectedFilter = uiState.selectedHubFilter,
+                favoriteIds = uiState.favoriteGameletIds,
+                recentIds = uiState.recentGameletIds,
+                onSelectFilter = { filter ->
+                    if (viewModel.selectHubFilter(filter)) {
+                        audioEngine.playEffect(SoundEffect.POP)
+                    }
+                },
+                onToggleFavorite = { id ->
+                    val isNowFavorite = viewModel.toggleFavoriteGamelet(id)
+                    audioEngine.playEffect(if (isNowFavorite) SoundEffect.SPARKLE else SoundEffect.POP)
+                },
                 onOpenGamelet = { id ->
                     viewModel.openGamelet(id)
                     audioEngine.playEffect(SoundEffect.SPARKLE)

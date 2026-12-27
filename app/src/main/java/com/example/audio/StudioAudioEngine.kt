@@ -134,6 +134,7 @@ class StudioAudioEngine internal constructor(
     private val onPlayAnimalSound: (animalId: String) -> Unit = {},
     private val onStopAnimalSound: () -> Unit = {},
     private val onReleaseAnimalSounds: () -> Unit = {},
+    private val onPlayDrum: (DrumInstrument) -> Unit = {},
 ) {
     constructor(context: Context) : this(
         synth = PlayfulSoundSynth(),
@@ -153,6 +154,7 @@ class StudioAudioEngine internal constructor(
         onPlayAnimalSound = { animalId -> animalSounds.play(animalId) },
         onStopAnimalSound = { animalSounds.stop() },
         onReleaseAnimalSounds = { animalSounds.release() },
+        onPlayDrum = { instrument -> synth.playDrum(instrument) },
     )
 
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -307,6 +309,15 @@ class StudioAudioEngine internal constructor(
     fun playEffect(effect: SoundEffect) {
         if (soundEffectsEnabled) {
             onPlayEffect(effect)
+        }
+    }
+
+    /**
+     * Plays a warm offline percussion instrument with zero TTS chatter.
+     */
+    fun playDrum(instrument: DrumInstrument) {
+        if (soundEffectsEnabled) {
+            onPlayDrum(instrument)
         }
     }
 

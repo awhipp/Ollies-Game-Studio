@@ -74,5 +74,21 @@ val ToyAqua = Color(0xFF0097A7)
 val ToyAquaDeep = Color(0xFF006978)
 val ToyAquaSoft = Color(0xFFE0F7FA)
 
+val ToyTangerine = Color(0xFFC84314)
+val ToyTangerineDeep = Color(0xFF992F0B)
+val ToyTangerineSoft = Color(0xFFFFE8DE)
+
+val ToyEmerald = Color(0xFF0F7D43)
+val ToyEmeraldDeep = Color(0xFF09592F)
+val ToyEmeraldSoft = Color(0xFFDCFCE7)
+
+val ToyCrimson = Color(0xFFDC2F3B)
+val ToyCrimsonDeep = Color(0xFFA61C26)
+val ToyCrimsonSoft = Color(0xFFFFEBEE)
+
+val ToyHoney = Color(0xFFF5B027)
+val ToyHoneyDeep = Color(0xFFC68308)
+val ToyHoneySoft = Color(0xFFFFF4D6)
+
 val ToyCharcoal = Color(0xFF2E3440)
 val ToyCharcoalDeep = Color(0xFF1A1E26)

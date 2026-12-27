@@ -1,0 +1,102 @@
+package com.example
+
+import com.example.gamelets.GameletCategory
+import com.example.gamelets.GameletRegistry
+import com.example.ui.hub.HubFilter
+import com.example.ui.hub.MAX_RECENT_GAMELETS
+import com.example.ui.hub.filterHubGamelets
+import com.example.ui.hub.groupGameletsByCategory
+import com.example.ui.hub.recordRecentGameletId
+import com.example.ui.hub.sanitizeFavoriteIds
+import com.example.ui.hub.sanitizeRecentIds
+import com.example.ui.hub.toggleFavoriteId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StudioHubCatalogTest {
+
+    private val allGamelets = GameletRegistry.allGamelets
+    private val validIds = allGamelets.map { it.id }.toSet()
+
+    @Test
+    fun registry_assignsAllNineteenGameletsIntoBalancedCategories() {
+        assertEquals(19, allGamelets.size)
+        val sections = groupGameletsByCategory(allGamelets)
+        assertEquals(GameletCategory.entries, sections.map { it.category })
+        assertEquals(
+            mapOf(
+                GameletCategory.ART to listOf("coloring", "stickers", "paintbycolor", "wash", "sillyface"),
+                GameletCategory.LEARN to listOf("animals", "colors", "shapes", "countingjar", "garden"),
+                GameletCategory.MUSIC_SENSORY to listOf("xylophone", "bubbles", "drums", "busyboard"),
+                GameletCategory.PLAY_SURPRISE to listOf("peekaboo", "blocks", "popup", "minitown", "feedfriend"),
+            ),
+            sections.associate { section -> section.category to section.gamelets.map { it.id } },
+        )
+    }
+
+    @Test
+    fun sanitizeAndToggle_pruneUnknownIdsAndRespectMaxRecentCap() {
+        assertEquals(setOf("coloring", "drums"), sanitizeFavoriteIds(setOf("coloring", "bogus", "drums", ""), validIds))
+        assertEquals(
+            listOf("drums", "busyboard", "sillyface"),
+            sanitizeRecentIds(listOf("drums", "bogus", "drums", "busyboard", "sillyface", "bogus2"), validIds),
+        )
+
+        val (starred, added) = toggleFavoriteId(emptySet(), "drums", validIds)
+        assertTrue(added)
+        assertEquals(setOf("drums"), starred)
+
+        val (unstarred, addedAgain) = toggleFavoriteId(starred, "drums", validIds)
+        assertFalse(addedAgain)
+        assertTrue(unstarred.isEmpty())
+
+        val (ignored, addedUnknown) = toggleFavoriteId(starred, "does_not_exist", validIds)
+        assertFalse(addedUnknown)
+        assertEquals(setOf("drums"), ignored)
+
+        var recents = emptyList<String>()
+        listOf("coloring", "animals", "colors", "shapes", "xylophone", "peekaboo", "bubbles").forEach { id ->
+            recents = recordRecentGameletId(recents, id, validIds)
+        }
+        assertEquals(MAX_RECENT_GAMELETS, recents.size)
+        assertEquals(listOf("bubbles", "peekaboo", "xylophone", "shapes", "colors", "animals"), recents)
+
+        // Re-opening an older recent moves it to front without duplicating
+        recents = recordRecentGameletId(recents, "colors", validIds)
+        assertEquals(listOf("colors", "bubbles", "peekaboo", "xylophone", "shapes", "animals"), recents)
+    }
+
+    @Test
+    fun filterHubGamelets_preservesRecentOrderAndFiltersCategoriesAndFavorites() {
+        assertEquals(19, filterHubGamelets(allGamelets, HubFilter.All, emptySet(), emptyList()).size)
+        assertEquals(
+            listOf("busyboard", "coloring"),
+            filterHubGamelets(
+                allGamelets = allGamelets,
+                filter = HubFilter.Recent,
+                favoriteIds = emptySet(),
+                recentIds = listOf("busyboard", "unknown", "coloring"),
+            ).map { it.id },
+        )
+        assertEquals(
+            listOf("coloring", "feedfriend"),
+            filterHubGamelets(
+                allGamelets = allGamelets,
+                filter = HubFilter.Favorites,
+                favoriteIds = setOf("coloring", "feedfriend", "stale"),
+                recentIds = emptyList(),
+            ).map { it.id },
+        )
+        assertEquals(
+            4,
+            filterHubGamelets(
+                allGamelets = allGamelets,
+                filter = HubFilter.Category(GameletCategory.MUSIC_SENSORY),
+                favoriteIds = emptySet(),
+                recentIds = emptyList(),
+            ).size,
+        )
+    }
+}

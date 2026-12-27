@@ -1,6 +1,7 @@
 package com.example
 
 import androidx.compose.ui.unit.DpRect
+import com.example.audio.DrumInstrument
 import com.example.audio.SoundEffect
 import com.example.audio.StudioAudioEngine
 import com.example.audio.TtsBackend
@@ -25,6 +26,7 @@ internal class RecordingAudioCallbacks : GameletAudioCallbacks {
     val effects = mutableListOf<SoundEffect>()
     val notes = mutableListOf<Int>()
     val spokenAnimals = mutableListOf<Pair<String, String>>()
+    val drums = mutableListOf<DrumInstrument>()
 
     override fun speakItem(text: String, noteIndex: Int) {
         spokenItems += text to noteIndex
@@ -45,12 +47,17 @@ internal class RecordingAudioCallbacks : GameletAudioCallbacks {
     override fun speakAnimal(animalId: String, text: String) {
         spokenAnimals += animalId to text
     }
+
+    override fun playDrum(instrument: DrumInstrument) {
+        drums += instrument
+    }
 }
 
 internal fun createTestAudioEngine(
     backend: NoOpTtsBackend = NoOpTtsBackend(),
     effects: MutableList<SoundEffect> = mutableListOf(),
     notes: MutableList<Int> = mutableListOf(),
+    drums: MutableList<DrumInstrument> = mutableListOf(),
 ): StudioAudioEngine = StudioAudioEngine(
     onPlayMarimba = { notes += it },
     onPlayEffect = { effects += it },
@@ -59,6 +66,7 @@ internal fun createTestAudioEngine(
         onReady()
         backend
     },
+    onPlayDrum = { drums += it },
 )
 
 internal fun DpRect.overlaps(other: DpRect): Boolean =

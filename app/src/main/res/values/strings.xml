@@ -225,4 +225,96 @@
     <string name="wash_canvas_description">Wash and shine stage. Scrub or tap mud, foam, or dust blobs to clean the picture!</string>
     <string name="wash_subject_description">%1$s picture to wash</string>
     <string name="wash_progress_description">%1$d percent clean</string>
+
+    <!-- Silly Face Builder strings -->
+    <string name="gamelet_sillyface_title">Silly Face</string>
+    <string name="gamelet_sillyface_subtitle">Mix hats, glasses &amp; goofy smiles</string>
+    <string name="sillyface_category_hat">Hats</string>
+    <string name="sillyface_category_eyes">Eyes</string>
+    <string name="sillyface_category_nose">Nose</string>
+    <string name="sillyface_category_mouth">Mouth</string>
+    <string name="sillyface_category_accessory">Extras</string>
+    <string name="sillyface_none">None</string>
+    <string name="sillyface_hat_party">Party hat</string>
+    <string name="sillyface_hat_crown">Crown</string>
+    <string name="sillyface_hat_sun">Sun hat</string>
+    <string name="sillyface_hat_beanie">Beanie</string>
+    <string name="sillyface_eyes_happy">Happy eyes</string>
+    <string name="sillyface_eyes_star_shades">Star glasses</string>
+    <string name="sillyface_eyes_round_glasses">Round glasses</string>
+    <string name="sillyface_eyes_sleepy">Sleepy eyes</string>
+    <string name="sillyface_nose_button">Button nose</string>
+    <string name="sillyface_nose_clown_red">Red nose</string>
+    <string name="sillyface_nose_heart">Heart nose</string>
+    <string name="sillyface_nose_triangle">Triangle nose</string>
+    <string name="sillyface_mouth_big_grin">Big grin</string>
+    <string name="sillyface_mouth_surprised_o">Surprised</string>
+    <string name="sillyface_mouth_goofy_tongue">Silly tongue</string>
+    <string name="sillyface_mouth_giggle">Giggle</string>
+    <string name="sillyface_mouth_sleepy_yawn">Sleepy yawn</string>
+    <string name="sillyface_accessory_bowtie">Bowtie</string>
+    <string name="sillyface_accessory_flower">Flower</string>
+    <string name="sillyface_accessory_curly_tuft">Curly hair</string>
+    <string name="sillyface_surprise_button">Surprise!</string>
+    <string name="sillyface_reset_button">Reset</string>
+    <string name="sillyface_character_description">Silly face character. Tap to tickle and bounce!</string>
+    <string name="sillyface_category_description">%1$s: %2$s. Tap to change!</string>
+
+    <!-- Feed the Hungry Friend strings -->
+    <string name="gamelet_feedfriend_title">Feed the Friend</string>
+    <string name="gamelet_feedfriend_subtitle">Feed bright snacks to a hungry dino</string>
+    <string name="feedfriend_snack_apple">Apple</string>
+    <string name="feedfriend_snack_banana">Banana</string>
+    <string name="feedfriend_snack_carrot">Carrot</string>
+    <string name="feedfriend_snack_broccoli">Broccoli</string>
+    <string name="feedfriend_snack_watermelon">Watermelon</string>
+    <string name="feedfriend_snack_cookie">Cookie</string>
+    <string name="feedfriend_snack_strawberry">Strawberry</string>
+    <string name="feedfriend_friend_description">Hungry friendly dino waiting for a snack</string>
+    <string name="feedfriend_mouth_description">Dino mouth target. Drop or tap a snack to feed!</string>
+    <string name="feedfriend_snack_description">%1$s snack. Tap or drag to Dino\'s mouth!</string>
+    <plurals name="feedfriend_fed_counter_description">
+        <item quantity="one">Fed 1 snack</item>
+        <item quantity="other">Fed %1$d snacks</item>
+    </plurals>
+
+    <!-- Toybox Drum Band strings -->
+    <string name="gamelet_drums_title">Drum Band</string>
+    <string name="gamelet_drums_subtitle">Tap &amp; jam on colorful drums</string>
+    <string name="drums_boom_drum">Boom Drum</string>
+    <string name="drums_snare">Snare</string>
+    <string name="drums_cymbal">Cymbal</string>
+    <string name="drums_woodblock">Woodblock</string>
+    <string name="drums_tambourine">Tambourine</string>
+    <string name="drums_triangle">Triangle</string>
+    <string name="drums_pad_description">%1$s pad. Tap to play!</string>
+
+    <!-- Toddler Busy Board strings -->
+    <string name="gamelet_busyboard_title">Busy Board</string>
+    <string name="gamelet_busyboard_subtitle">Flip switches, spin gears &amp; slide latches</string>
+    <string name="busyboard_switch_on_description">Light switch is on. Tap to flip off!</string>
+    <string name="busyboard_switch_off_description">Light switch is off. Tap to flip on!</string>
+    <string name="busyboard_doorbell_description">Doorbell button. Tap to ring!</string>
+    <string name="busyboard_gears_description">Spinning gears. Tap or spin with a finger!</string>
+    <string name="busyboard_spring_description">Springy boing button. Tap to bounce!</string>
+    <string name="busyboard_zipper_open_description">Zipper is open. Slide or tap to zip closed!</string>
+    <string name="busyboard_zipper_closed_description">Zipper is closed. Slide or tap to unzip!</string>
+    <string name="busyboard_latch_open_description">Wooden latch is open. Slide or tap to close!</string>
+    <string name="busyboard_latch_closed_description">Wooden latch is closed. Slide or tap to open!</string>
+
+    <!-- Studio Hub categories, filters, Favorites & Recently Played -->
+    <string name="hub_filter_all">All</string>
+    <string name="hub_filter_favorites">Favorites</string>
+    <string name="hub_filter_recent">Recent</string>
+    <string name="hub_category_art">Art</string>
+    <string name="hub_category_learn">Learn</string>
+    <string name="hub_category_music_sensory">Music &amp; Sensory</string>
+    <string name="hub_category_play_surprise">Play &amp; Surprise</string>
+    <string name="hub_section_recent">Recently Played</string>
+    <string name="hub_empty_favorites_title">No favorites yet!</string>
+    <string name="hub_empty_favorites_hint">Tap the star on any game to save it here.</string>
+    <string name="hub_empty_recent_title">Nothing played yet!</string>
+    <string name="hub_empty_recent_hint">Pick any game to start playing.</string>
+    <string name="hub_favorite_add_description">Add %1$s to favorites</string>
+    <string name="hub_favorite_remove_description">Remove %1$s from favorites</string>
 </resources>

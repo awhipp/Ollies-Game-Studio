@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.audio.DrumInstrument
 import com.example.audio.SoundEffect
 import com.example.audio.StudioAudioEngine
 import com.example.audio.TtsBackend
@@ -71,6 +72,7 @@ class StudioAudioEngineTest {
         playedNotes: MutableList<Int> = mutableListOf(),
         playedEffects: MutableList<SoundEffect> = mutableListOf(),
         playedAnimals: MutableList<String> = mutableListOf(),
+        playedDrums: MutableList<DrumInstrument> = mutableListOf(),
         onStopAnimal: () -> Unit = {},
         ttsReady: Boolean = true,
     ): StudioAudioEngine {
@@ -87,6 +89,7 @@ class StudioAudioEngineTest {
             onPlayAnimalSound = { playedAnimals += it },
             onStopAnimalSound = onStopAnimal,
             onReleaseAnimalSounds = {},
+            onPlayDrum = { playedDrums += it },
         )
     }
 
@@ -312,6 +315,35 @@ class StudioAudioEngineTest {
         advanceTimeBy(StudioAudioEngine.ANIMAL_SOUND_FALLBACK_MS + 500L)
         runCurrent()
         assertEquals(listOf("cat"), animals)
+        engine.release()
+    }
+
+    @Test
+    fun playDrum_routesWithoutTts_andRespectsSoundEffectsOff() = runTest {
+        val backend = FakeTtsBackend()
+        val drums = mutableListOf<DrumInstrument>()
+        val engine = createEngine(backend, playedDrums = drums)
+
+        engine.playDrum(DrumInstrument.BOOM_DRUM)
+        engine.playDrum(DrumInstrument.CYMBAL)
+        assertEquals(listOf(DrumInstrument.BOOM_DRUM, DrumInstrument.CYMBAL), drums)
+        assertEquals(emptyList<String>(), backend.spoken)
+
+        // Voice OFF does not silence percussion
+        engine.voiceMode = VoiceMode.OFF
+        engine.playDrum(DrumInstrument.SNARE)
+        assertEquals(
+            listOf(DrumInstrument.BOOM_DRUM, DrumInstrument.CYMBAL, DrumInstrument.SNARE),
+            drums,
+        )
+
+        // Sound effects OFF silences percussion
+        engine.soundEffectsEnabled = false
+        engine.playDrum(DrumInstrument.TRIANGLE)
+        assertEquals(
+            listOf(DrumInstrument.BOOM_DRUM, DrumInstrument.CYMBAL, DrumInstrument.SNARE),
+            drums,
+        )
         engine.release()
     }
 }
