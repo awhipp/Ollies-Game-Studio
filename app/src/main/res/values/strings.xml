@@ -47,6 +47,10 @@
     <string name="gamelet_stickers_subtitle">Stamp &amp; move silly stickers</string>
     <string name="gamelet_minitown_title">Beep-Beep Track</string>
     <string name="gamelet_minitown_subtitle">Drive vehicles &amp; tap the town</string>
+    <string name="gamelet_paintbycolor_title">Paint &amp; Fill</string>
+    <string name="gamelet_paintbycolor_subtitle">Tap parts to fill with color</string>
+    <string name="gamelet_wash_title">Wash &amp; Shine</string>
+    <string name="gamelet_wash_subtitle">Scrub away mud &amp; bubbles</string>
 
     <!-- Coloring Studio strings -->
     <string name="coloring_undo">Undo</string>
@@ -208,4 +212,17 @@
     <string name="minitown_scenery_pond_duck_description">Pond duck. Tap to hear the duck!</string>
     <string name="minitown_scenery_crossing_gate_up_description">Crossing gate is up. Tap to lower the gate!</string>
     <string name="minitown_scenery_crossing_gate_down_description">Crossing gate is down. Tap to raise the gate!</string>
+
+    <!-- Paint & Fill strings -->
+    <string name="paintbycolor_undo">Undo</string>
+    <string name="paintbycolor_clear">Clear</string>
+    <string name="paintbycolor_template_rainbow">Rainbow</string>
+    <string name="paintbycolor_canvas_description">Paint and fill canvas. Tap any part of the picture to fill it with color!</string>
+
+    <!-- Wash & Shine strings -->
+    <string name="wash_play_again">Play Again</string>
+    <string name="wash_clean_badge">All Clean!</string>
+    <string name="wash_canvas_description">Wash and shine stage. Scrub or tap mud, foam, or dust blobs to clean the picture!</string>
+    <string name="wash_subject_description">%1$s picture to wash</string>
+    <string name="wash_progress_description">%1$d percent clean</string>
 </resources>

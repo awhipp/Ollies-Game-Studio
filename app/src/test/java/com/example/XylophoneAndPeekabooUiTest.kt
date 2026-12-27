@@ -47,7 +47,7 @@ class XylophoneAndPeekabooUiTest {
             }
         }
 
-        // Scrollable 4-column hub shows all 13 gamelets on 1280x800 and scrolls cleanly as it grows
+        // Scrollable 4-column hub shows all 15 gamelets on 1280x800 and scrolls cleanly as it grows
         listOf(
             "coloring",
             "animals",
@@ -62,6 +62,8 @@ class XylophoneAndPeekabooUiTest {
             "garden",
             "stickers",
             "minitown",
+            "paintbycolor",
+            "wash",
         ).forEach { id ->
             composeTestRule.onNodeWithTag("gamelet_hub_grid").performScrollToKey(id)
             composeTestRule.onNodeWithTag("gamelet_card_$id").assertIsDisplayed()

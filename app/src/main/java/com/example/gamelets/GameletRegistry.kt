@@ -29,15 +29,22 @@ import com.example.gamelets.learn.ShapeIllustration
 import com.example.gamelets.learn.ShapesGameletScreen
 import com.example.gamelets.minitown.MiniTownBadgeIllustration
 import com.example.gamelets.minitown.MiniTownGameletScreen
+import com.example.gamelets.paintbycolor.PaintByColorBadgeIllustration
+import com.example.gamelets.paintbycolor.PaintByColorGameletScreen
 import com.example.gamelets.peekaboo.PeekabooBadgeIllustration
 import com.example.gamelets.peekaboo.PeekabooGameletScreen
 import com.example.gamelets.popup.PopupToyBadgeIllustration
 import com.example.gamelets.popup.PopupToyGameletScreen
 import com.example.gamelets.stickers.StickerBadgeIllustration
 import com.example.gamelets.stickers.StickerSceneGameletScreen
+import com.example.gamelets.wash.WashAndShineGameletScreen
+import com.example.gamelets.wash.WashBadgeIllustration
 import com.example.gamelets.xylophone.XylophoneBadgeIllustration
 import com.example.gamelets.xylophone.XylophoneGameletScreen
 import com.example.ui.theme.InkNavy
+import com.example.ui.theme.ToyAqua
+import com.example.ui.theme.ToyAquaDeep
+import com.example.ui.theme.ToyAquaSoft
 import com.example.ui.theme.ToyBerry
 import com.example.ui.theme.ToyBerryDeep
 import com.example.ui.theme.ToyBerrySoft
@@ -77,6 +84,9 @@ import com.example.ui.theme.ToySunSoft
 import com.example.ui.theme.ToyTeal
 import com.example.ui.theme.ToyTealDeep
 import com.example.ui.theme.ToyTealSoft
+import com.example.ui.theme.ToyViolet
+import com.example.ui.theme.ToyVioletDeep
+import com.example.ui.theme.ToyVioletSoft
 
 /**
  * Central plugin-style registry of all gamelets in Ollie's Game Studio.
@@ -232,6 +242,26 @@ object GameletRegistry {
             softBgColor = ToyCobaltSoft,
             badgeContent = { mod -> MiniTownBadgeIllustration(mod) },
             content = { audio -> MiniTownGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "paintbycolor",
+            titleRes = R.string.gamelet_paintbycolor_title,
+            subtitleRes = R.string.gamelet_paintbycolor_subtitle,
+            primaryColor = ToyViolet,
+            shadowColor = ToyVioletDeep,
+            softBgColor = ToyVioletSoft,
+            badgeContent = { mod -> PaintByColorBadgeIllustration(mod) },
+            content = { audio -> PaintByColorGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "wash",
+            titleRes = R.string.gamelet_wash_title,
+            subtitleRes = R.string.gamelet_wash_subtitle,
+            primaryColor = ToyAqua,
+            shadowColor = ToyAquaDeep,
+            softBgColor = ToyAquaSoft,
+            badgeContent = { mod -> WashBadgeIllustration(mod) },
+            content = { audio -> WashAndShineGameletScreen(audio = audio) },
         ),
     )
 
