@@ -108,59 +108,60 @@ fun StudioSettingsDialog(
                 }
 
                 // Audio controls
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ToyPillButton(
-                        text = stringResource(R.string.action_sound_effects),
-                        onClick = onToggleSoundEffects,
-                        backgroundColor = if (soundEffectsEnabled) ToyMeadow else WarmSandVariant,
-                        shadowColor = if (soundEffectsEnabled) ToyMeadowDeep else SoftBorder,
-                        contentColor = if (soundEffectsEnabled) PaperWhite else InkNavyMuted,
-                        icon = if (soundEffectsEnabled) {
-                            Icons.AutoMirrored.Rounded.VolumeUp
-                        } else {
-                            Icons.AutoMirrored.Rounded.VolumeOff
-                        },
-                        testTag = "settings_toggle_sounds_button",
-                        modifier = Modifier.weight(1f),
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ToyPillButton(
+                            text = stringResource(R.string.action_sound_effects),
+                            onClick = onToggleSoundEffects,
+                            backgroundColor = if (soundEffectsEnabled) ToyMeadow else WarmSandVariant,
+                            shadowColor = if (soundEffectsEnabled) ToyMeadowDeep else SoftBorder,
+                            contentColor = if (soundEffectsEnabled) PaperWhite else InkNavyMuted,
+                            icon = if (soundEffectsEnabled) {
+                                Icons.AutoMirrored.Rounded.VolumeUp
+                            } else {
+                                Icons.AutoMirrored.Rounded.VolumeOff
+                            },
+                            testTag = "settings_toggle_sounds_button",
+                            modifier = Modifier.weight(1f),
+                        )
 
-                    val (voiceLabelRes, voiceBg, voiceShadow, voiceContent, voiceIcon) = when (voiceMode) {
-                        VoiceMode.GENTLE -> VoicePillStyle(
-                            labelRes = R.string.action_speech_gentle,
-                            bg = ToySky,
-                            shadow = ToySkyDeep,
-                            content = PaperWhite,
-                            icon = Icons.Rounded.RecordVoiceOver,
-                        )
-                        VoiceMode.NORMAL -> VoicePillStyle(
-                            labelRes = R.string.action_speech_normal,
-                            bg = ToySun,
-                            shadow = ToySunDeep,
-                            content = InkNavy,
-                            icon = Icons.Rounded.RecordVoiceOver,
-                        )
-                        VoiceMode.OFF -> VoicePillStyle(
-                            labelRes = R.string.action_speech_off,
-                            bg = WarmSandVariant,
-                            shadow = SoftBorder,
-                            content = InkNavyMuted,
-                            icon = Icons.Rounded.VoiceOverOff,
+                        val (voiceLabelRes, voiceBg, voiceShadow, voiceContent, voiceIcon) = when (voiceMode) {
+                            VoiceMode.ON -> VoicePillStyle(
+                                labelRes = R.string.action_speech_on,
+                                bg = ToySky,
+                                shadow = ToySkyDeep,
+                                content = PaperWhite,
+                                icon = Icons.Rounded.RecordVoiceOver,
+                            )
+                            VoiceMode.OFF -> VoicePillStyle(
+                                labelRes = R.string.action_speech_off,
+                                bg = WarmSandVariant,
+                                shadow = SoftBorder,
+                                content = InkNavyMuted,
+                                icon = Icons.Rounded.VoiceOverOff,
+                            )
+                        }
+
+                        ToyPillButton(
+                            text = stringResource(voiceLabelRes),
+                            onClick = onCycleVoiceMode,
+                            backgroundColor = voiceBg,
+                            shadowColor = voiceShadow,
+                            contentColor = voiceContent,
+                            icon = voiceIcon,
+                            testTag = "settings_toggle_voice_mode_button",
+                            modifier = Modifier.weight(1f),
                         )
                     }
 
-                    ToyPillButton(
-                        text = stringResource(voiceLabelRes),
-                        onClick = onCycleVoiceMode,
-                        backgroundColor = voiceBg,
-                        shadowColor = voiceShadow,
-                        contentColor = voiceContent,
-                        icon = voiceIcon,
-                        testTag = "settings_toggle_voice_mode_button",
-                        modifier = Modifier.weight(1.35f),
+                    Text(
+                        text = stringResource(R.string.settings_voice_helper),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = InkNavyMuted.copy(alpha = 0.78f),
                     )
                 }
 

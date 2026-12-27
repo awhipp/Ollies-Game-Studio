@@ -19,7 +19,7 @@ class StudioViewModelTest {
                 activeGameletId = null,
                 isLocked = false,
                 soundEffectsEnabled = true,
-                voiceMode = VoiceMode.GENTLE,
+                voiceMode = VoiceMode.ON,
             ),
             vm.uiState.value,
         )
@@ -70,19 +70,16 @@ class StudioViewModelTest {
         val vm = StudioViewModel()
 
         vm.cycleVoiceMode()
-        assertEquals(VoiceMode.NORMAL, vm.uiState.value.voiceMode)
+        assertEquals(VoiceMode.OFF, vm.uiState.value.voiceMode)
         assertTrue(vm.uiState.value.soundEffectsEnabled)
 
         vm.toggleSoundEffects()
         assertFalse(vm.uiState.value.soundEffectsEnabled)
-        assertEquals(VoiceMode.NORMAL, vm.uiState.value.voiceMode)
-
-        vm.cycleVoiceMode()
         assertEquals(VoiceMode.OFF, vm.uiState.value.voiceMode)
-        assertFalse(vm.uiState.value.soundEffectsEnabled)
 
         vm.cycleVoiceMode()
-        assertEquals(VoiceMode.GENTLE, vm.uiState.value.voiceMode)
+        assertEquals(VoiceMode.ON, vm.uiState.value.voiceMode)
+        assertFalse(vm.uiState.value.soundEffectsEnabled)
 
         vm.toggleSoundEffects()
         assertTrue(vm.uiState.value.soundEffectsEnabled)
@@ -92,7 +89,7 @@ class StudioViewModelTest {
     fun preferencesStore_loadsInitialAudioSettings_andPersistsUpdates() {
         val fakeStore = object : com.example.ui.StudioPreferencesStore {
             var sounds = false
-            var mode = VoiceMode.NORMAL
+            var mode = VoiceMode.OFF
             override fun loadSoundEffectsEnabled(defaultValue: Boolean): Boolean = sounds
             override fun saveSoundEffectsEnabled(enabled: Boolean) { sounds = enabled }
             override fun loadVoiceMode(defaultValue: VoiceMode): VoiceMode = mode
@@ -101,19 +98,19 @@ class StudioViewModelTest {
 
         val vm = StudioViewModel(preferencesStore = fakeStore)
         assertFalse(vm.uiState.value.soundEffectsEnabled)
-        assertEquals(VoiceMode.NORMAL, vm.uiState.value.voiceMode)
+        assertEquals(VoiceMode.OFF, vm.uiState.value.voiceMode)
 
         vm.toggleSoundEffects()
         vm.cycleVoiceMode()
         assertTrue(fakeStore.sounds)
-        assertEquals(VoiceMode.OFF, fakeStore.mode)
+        assertEquals(VoiceMode.ON, fakeStore.mode)
     }
 
     @Test
     fun hubOrganization_favoritesRecentsFilterPersistenceAndStaleIdPruning() {
         val fakeStore = object : com.example.ui.StudioPreferencesStore {
             var sounds = true
-            var mode = VoiceMode.GENTLE
+            var mode = VoiceMode.ON
             var favorites = setOf("coloring", "removed_old_game")
             var recents = listOf("animals", "stale_id", "animals", "drums")
             override fun loadSoundEffectsEnabled(defaultValue: Boolean): Boolean = sounds

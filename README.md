@@ -16,7 +16,7 @@ I built Ollie's Game Studio because I wanted my toddler to have it — and to so
 
 - **100% offline & private** — No `INTERNET` or other sensitive Android permissions, no ads, no analytics, no accounts, and no in-app purchases. Favorites, recently played games, and sound settings stay on the tablet in local storage (`SharedPreferences`).
 - **Made for little hands** — Locked to landscape tablet orientation with oversized, high-contrast touch targets and chunky storybook outlines. Play is forgiving and endless — no timers, fail screens, or losing streaks.
-- **Calm, intentional audio** — Tap actions, instruments, and physics toys use warm synthesized sound effects, musical notes, and animal sounds by default. Spoken voice is kept minimal and reserved for learning words and counting, with independent **Sounds** and **Voice** (`Gentle` / `Normal` / `Off`) toggles.
+- **Calm, intentional audio** — Tap actions, instruments, and physics toys use warm synthesized sound effects, musical notes, and animal sounds by default. Spoken voice is kept minimal and reserved for learning words and counting, with independent **Sounds** and **Voice** (`On` / `Off`) toggles.
 - **A Parent Lock that stays put** — Hold for **3 seconds** to lock or unlock any game. While locked, the Back button is swallowed, Settings is hidden, and the game runs full-bleed behind a tiny top-center pull-tab.
 - **Organized without clutter** — Filter the hub by **All**, **Favorites**, **Recent**, or any of 4 balanced categories (**Art**, **Learn**, **Music & Sensory**, and **Play & Surprise**), and star favorites right from the game tiles.
 
@@ -30,9 +30,9 @@ I built Ollie's Game Studio because I wanted my toddler to have it — and to so
       Tap the small top-center pull-tab to reveal <em>Studio</em>, <em>Settings</em>, and the 3-second hold <em>Lock for Ollie</em> button.
     </td>
     <td width="33%" valign="top">
-      <img src="docs/screenshots/parent-settings.png" alt="Parent Settings pop-up showing Sounds toggle, Gentle Voice mode button, app version, and Check for updates link" width="100%" /><br />
+      <img src="docs/screenshots/parent-settings.png" alt="Parent Settings pop-up showing Sounds toggle, Voice On mode button, offline voice tip, app version, and Check for updates link" width="100%" /><br />
       <strong>Parent Settings</strong><br />
-      Toggle sound effects, cycle voice pacing (<code>Gentle</code> / <code>Normal</code> / <code>Off</code>), view the installed version, and jump to GitHub Releases.
+      Toggle sound effects and spoken voice (<code>On</code> / <code>Off</code>), view the installed version, and jump to GitHub Releases.
     </td>
     <td width="33%" valign="top">
       <img src="docs/screenshots/hub-favorites.png" alt="Studio Hub filtered to Favorites showing three starred gamelet tiles" width="100%" /><br />
@@ -111,7 +111,7 @@ The Studio Hub includes **24 gamelets** balanced evenly across **4 categories** 
     <td width="50%" valign="top">
       <img src="docs/screenshots/gamelet-colors.png" alt="Color Splash screenshot showing friendly smiling paint splashes for Red, Orange, Yellow, Green, Blue, Purple, Pink, and Brown" width="100%" /><br />
       <strong>Color Splash</strong> — <em>Tap bright colors to learn names</em><br />
-      10 cheerful paint splashes: <em>Red, Orange, Yellow, Green, Blue, Purple, Pink, Brown, Teal, Black</em>.<br />
+      8 cheerful paint splashes: <em>Red, Orange, Yellow, Green, Blue, Purple, Pink, Brown</em>.<br />
       <sub>Audio: Bare color name + musical note.</sub>
     </td>
   </tr>

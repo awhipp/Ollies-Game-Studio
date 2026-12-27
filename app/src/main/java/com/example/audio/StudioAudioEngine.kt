@@ -17,20 +17,19 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 enum class VoiceMode {
-    GENTLE,
-    NORMAL,
+    ON,
     OFF,
     ;
 
     fun next(): VoiceMode = when (this) {
-        GENTLE -> NORMAL
-        NORMAL -> OFF
-        OFF -> GENTLE
+        ON -> OFF
+        OFF -> ON
     }
 }
 
 internal interface TtsBackend {
     fun configureDefaults()
+    fun activeLocale(): Locale = Locale.US
     fun setSpeechRate(speechRate: Float)
     fun setPitch(pitch: Float)
     fun speak(text: String, utteranceId: String)
@@ -46,6 +45,9 @@ private class AndroidTtsBackend(
 
     @Volatile
     private var onUtteranceFinished: ((String) -> Unit)? = null
+
+    @Volatile
+    private var selectedLocale: Locale = Locale.US
 
     private val engine: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
         if (status == TextToSpeech.SUCCESS) {
@@ -78,10 +80,64 @@ private class AndroidTtsBackend(
         })
     }
 
+    override fun activeLocale(): Locale = selectedLocale
+
     override fun configureDefaults() {
-        val result = engine.setLanguage(Locale.US)
-        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-            engine.setLanguage(Locale.getDefault())
+        val defaultLocale = Locale.getDefault()
+        val voices = try {
+            engine.voices
+        } catch (_: RuntimeException) {
+            null
+        }
+        val candidates = voices
+            ?.mapNotNull { voice ->
+                if (voice == null || voice.name == null || voice.locale == null) {
+                    null
+                } else {
+                    TtsVoiceCandidate(
+                        name = voice.name,
+                        locale = voice.locale,
+                        quality = voice.quality,
+                        latency = voice.latency,
+                        isNetworkConnectionRequired = voice.isNetworkConnectionRequired,
+                        features = voice.features.orEmpty(),
+                    )
+                }
+            }
+            .orEmpty()
+
+        val bestCandidate = selectBestOfflineVoice(
+            candidates = candidates,
+            preferredLocale = Locale.US,
+            fallbackLocale = defaultLocale,
+            notInstalledFeatureKey = TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED,
+        )
+        var voiceApplied = false
+        if (bestCandidate != null) {
+            val matchingVoice = voices?.firstOrNull { it != null && it.name == bestCandidate.name }
+            if (matchingVoice != null) {
+                val voiceResult = try {
+                    engine.setVoice(matchingVoice)
+                } catch (_: RuntimeException) {
+                    TextToSpeech.ERROR
+                }
+                if (voiceResult == TextToSpeech.SUCCESS) {
+                    selectedLocale = bestCandidate.locale
+                    voiceApplied = true
+                }
+            }
+        }
+        if (!voiceApplied) {
+            val usResult = engine.setLanguage(Locale.US)
+            selectedLocale = if (
+                usResult == TextToSpeech.LANG_MISSING_DATA ||
+                usResult == TextToSpeech.LANG_NOT_SUPPORTED
+            ) {
+                engine.setLanguage(defaultLocale)
+                defaultLocale
+            } else {
+                Locale.US
+            }
         }
         engine.setAudioAttributes(
             AudioAttributes.Builder()
@@ -177,7 +233,7 @@ class StudioAudioEngine internal constructor(
         }
 
     @Volatile
-    var voiceMode: VoiceMode = VoiceMode.GENTLE
+    var voiceMode: VoiceMode = VoiceMode.ON
         set(value) {
             field = value
             if (value == VoiceMode.OFF) {
@@ -220,16 +276,9 @@ class StudioAudioEngine internal constructor(
 
     private fun applySpeechTuning() {
         val engine = tts ?: return
-        when (voiceMode) {
-            VoiceMode.GENTLE -> {
-                engine.setSpeechRate(GENTLE_SPEECH_RATE)
-                engine.setPitch(GENTLE_SPEECH_PITCH)
-            }
-            VoiceMode.NORMAL -> {
-                engine.setSpeechRate(NORMAL_SPEECH_RATE)
-                engine.setPitch(NORMAL_SPEECH_PITCH)
-            }
-            VoiceMode.OFF -> Unit
+        if (voiceMode == VoiceMode.ON) {
+            engine.setSpeechRate(DEFAULT_SPEECH_RATE)
+            engine.setPitch(DEFAULT_SPEECH_PITCH)
         }
     }
 
@@ -363,8 +412,9 @@ class StudioAudioEngine internal constructor(
         val engine = tts ?: return null
         if (!isTtsReady || voiceMode == VoiceMode.OFF) return null
         applySpeechTuning()
+        val spokenText = SpeechPronunciation.resolve(text, engine.activeLocale())
         val id = "ollie_utt_${utteranceCounter.incrementAndGet()}"
-        engine.speak(text, id)
+        engine.speak(spokenText, id)
         return id
     }
 
@@ -378,10 +428,8 @@ class StudioAudioEngine internal constructor(
     }
 
     companion object {
-        const val GENTLE_SPEECH_RATE = 0.72f
-        const val GENTLE_SPEECH_PITCH = 1.15f
-        const val NORMAL_SPEECH_RATE = 1.05f
-        const val NORMAL_SPEECH_PITCH = 0.96f
+        const val DEFAULT_SPEECH_RATE = 1.0f
+        const val DEFAULT_SPEECH_PITCH = 1.0f
         const val ANIMAL_SOUND_FALLBACK_MS = 2000L
     }
 }

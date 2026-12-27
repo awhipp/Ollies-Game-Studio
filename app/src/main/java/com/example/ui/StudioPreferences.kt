@@ -12,12 +12,21 @@ import com.example.audio.VoiceMode
 interface StudioPreferencesStore {
     fun loadSoundEffectsEnabled(defaultValue: Boolean = true): Boolean
     fun saveSoundEffectsEnabled(enabled: Boolean)
-    fun loadVoiceMode(defaultValue: VoiceMode = VoiceMode.GENTLE): VoiceMode
+    fun loadVoiceMode(defaultValue: VoiceMode = VoiceMode.ON): VoiceMode
     fun saveVoiceMode(mode: VoiceMode)
     fun loadFavoriteGameletIds(): Set<String> = emptySet()
     fun saveFavoriteGameletIds(ids: Set<String>) = Unit
     fun loadRecentGameletIds(): List<String> = emptyList()
     fun saveRecentGameletIds(ids: List<String>) = Unit
+}
+
+internal fun parseStoredVoiceMode(
+    stored: String?,
+    defaultValue: VoiceMode = VoiceMode.ON,
+): VoiceMode = when (stored) {
+    VoiceMode.ON.name, "GENTLE", "NORMAL" -> VoiceMode.ON
+    VoiceMode.OFF.name -> VoiceMode.OFF
+    else -> defaultValue
 }
 
 class SharedPreferencesStudioStore(
@@ -35,8 +44,8 @@ class SharedPreferencesStudioStore(
     }
 
     override fun loadVoiceMode(defaultValue: VoiceMode): VoiceMode {
-        val stored = prefs.getString(KEY_VOICE_MODE, null) ?: return defaultValue
-        return VoiceMode.entries.firstOrNull { it.name == stored } ?: defaultValue
+        val stored = prefs.getString(KEY_VOICE_MODE, null)
+        return parseStoredVoiceMode(stored, defaultValue)
     }
 
     override fun saveVoiceMode(mode: VoiceMode) {

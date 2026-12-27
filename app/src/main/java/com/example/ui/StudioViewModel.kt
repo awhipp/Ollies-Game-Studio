@@ -18,7 +18,7 @@ data class StudioUiState(
     val activeGameletId: String? = null,
     val isLocked: Boolean = false,
     val soundEffectsEnabled: Boolean = true,
-    val voiceMode: VoiceMode = VoiceMode.GENTLE,
+    val voiceMode: VoiceMode = VoiceMode.ON,
     val selectedHubFilter: HubFilter = HubFilter.All,
     val favoriteGameletIds: Set<String> = emptySet(),
     val recentGameletIds: List<String> = emptyList(),
@@ -34,7 +34,7 @@ class StudioViewModel(
     private val _uiState = MutableStateFlow(
         StudioUiState(
             soundEffectsEnabled = preferencesStore?.loadSoundEffectsEnabled(true) ?: true,
-            voiceMode = preferencesStore?.loadVoiceMode(VoiceMode.GENTLE) ?: VoiceMode.GENTLE,
+            voiceMode = preferencesStore?.loadVoiceMode(VoiceMode.ON) ?: VoiceMode.ON,
             favoriteGameletIds = sanitizeFavoriteIds(
                 rawIds = preferencesStore?.loadFavoriteGameletIds().orEmpty(),
                 validIds = validGameletIds,
@@ -130,7 +130,7 @@ class StudioViewModel(
     }
 
     fun cycleVoiceMode() {
-        var updated = VoiceMode.GENTLE
+        var updated = VoiceMode.ON
         _uiState.update { state ->
             updated = state.voiceMode.next()
             state.copy(voiceMode = updated)
