@@ -35,6 +35,8 @@ import com.example.gamelets.learn.ColorsGameletScreen
 import com.example.gamelets.learn.PaintSplashIllustration
 import com.example.gamelets.learn.ShapeIllustration
 import com.example.gamelets.learn.ShapesGameletScreen
+import com.example.gamelets.lilypadhop.LilypadHopBadgeIllustration
+import com.example.gamelets.lilypadhop.LilypadHopGameletScreen
 import com.example.gamelets.minitown.MiniTownBadgeIllustration
 import com.example.gamelets.minitown.MiniTownGameletScreen
 import com.example.gamelets.paintbycolor.PaintByColorBadgeIllustration
@@ -79,6 +81,9 @@ import com.example.ui.theme.ToyHoneySoft
 import com.example.ui.theme.ToyIndigo
 import com.example.ui.theme.ToyIndigoDeep
 import com.example.ui.theme.ToyIndigoSoft
+import com.example.ui.theme.ToyLilypad
+import com.example.ui.theme.ToyLilypadDeep
+import com.example.ui.theme.ToyLilypadSoft
 import com.example.ui.theme.ToyLime
 import com.example.ui.theme.ToyLimeDeep
 import com.example.ui.theme.ToyLimeSoft
@@ -358,6 +363,17 @@ object GameletRegistry {
             softBgColor = ToyTwilightSoft,
             badgeContent = { mod -> FireflyLanternBadgeIllustration(mod) },
             content = { audio -> FireflyLanternGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "lilypadhop",
+            category = GameletCategory.MUSIC_SENSORY,
+            titleRes = R.string.gamelet_lilypadhop_title,
+            subtitleRes = R.string.gamelet_lilypadhop_subtitle,
+            primaryColor = ToyLilypad,
+            shadowColor = ToyLilypadDeep,
+            softBgColor = ToyLilypadSoft,
+            badgeContent = { mod -> LilypadHopBadgeIllustration(mod) },
+            content = { audio -> LilypadHopGameletScreen(audio = audio) },
         ),
     )
 

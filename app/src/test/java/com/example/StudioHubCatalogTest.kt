@@ -22,14 +22,14 @@ class StudioHubCatalogTest {
 
     @Test
     fun registry_assignsAllGameletsIntoBalancedCategories() {
-        assertEquals(20, allGamelets.size)
+        assertEquals(21, allGamelets.size)
         val sections = groupGameletsByCategory(allGamelets)
         assertEquals(GameletCategory.entries, sections.map { it.category })
         assertEquals(
             mapOf(
                 GameletCategory.ART to listOf("coloring", "stickers", "paintbycolor", "wash", "sillyface"),
                 GameletCategory.LEARN to listOf("animals", "colors", "shapes", "countingjar", "garden"),
-                GameletCategory.MUSIC_SENSORY to listOf("xylophone", "bubbles", "drums", "busyboard", "fireflies"),
+                GameletCategory.MUSIC_SENSORY to listOf("xylophone", "bubbles", "drums", "busyboard", "fireflies", "lilypadhop"),
                 GameletCategory.PLAY_SURPRISE to listOf("peekaboo", "blocks", "popup", "minitown", "feedfriend"),
             ),
             sections.associate { section -> section.category to section.gamelets.map { it.id } },
@@ -70,7 +70,7 @@ class StudioHubCatalogTest {
 
     @Test
     fun filterHubGamelets_preservesRecentOrderAndFiltersCategoriesAndFavorites() {
-        assertEquals(20, filterHubGamelets(allGamelets, HubFilter.All, emptySet(), emptyList()).size)
+        assertEquals(21, filterHubGamelets(allGamelets, HubFilter.All, emptySet(), emptyList()).size)
         assertEquals(
             listOf("busyboard", "coloring"),
             filterHubGamelets(
@@ -90,7 +90,7 @@ class StudioHubCatalogTest {
             ).map { it.id },
         )
         assertEquals(
-            5,
+            6,
             filterHubGamelets(
                 allGamelets = allGamelets,
                 filter = HubFilter.Category(GameletCategory.MUSIC_SENSORY),
