@@ -367,4 +367,20 @@
     <string name="pegboard_color_description">%1$s peg</string>
     <string name="pegboard_cell_empty_description">Row %1$d column %2$d empty hole. Tap to place a peg!</string>
     <string name="pegboard_cell_filled_description">Row %1$d column %2$d %3$s peg. Tap to change or remove!</string>
+
+    <!-- Wooden Marble Run strings -->
+    <string name="gamelet_marblerun_title">Marble Run</string>
+    <string name="gamelet_marblerun_subtitle">Flip tracks &amp; roll musical marbles</string>
+    <string name="marblerun_drop_button">Drop!</string>
+    <string name="marblerun_switch_left">Left</string>
+    <string name="marblerun_switch_right">Right</string>
+    <string name="marblerun_style_wooden">Wood</string>
+    <string name="marblerun_style_glass">Glass</string>
+    <string name="marblerun_style_star">Star</string>
+    <string name="marblerun_pour_again">Clear</string>
+    <string name="marblerun_playfield_description">Wooden marble run track. Drop marbles and tap them to hop!</string>
+    <plurals name="marblerun_count_description">
+        <item quantity="one">1 marble finished</item>
+        <item quantity="other">%1$d marbles finished</item>
+    </plurals>
 </resources>

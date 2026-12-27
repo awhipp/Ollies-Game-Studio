@@ -37,6 +37,8 @@ import com.example.gamelets.learn.ShapeIllustration
 import com.example.gamelets.learn.ShapesGameletScreen
 import com.example.gamelets.lilypadhop.LilypadHopBadgeIllustration
 import com.example.gamelets.lilypadhop.LilypadHopGameletScreen
+import com.example.gamelets.marblerun.MarbleRunBadgeIllustration
+import com.example.gamelets.marblerun.WoodenMarbleRunGameletScreen
 import com.example.gamelets.minitown.MiniTownBadgeIllustration
 import com.example.gamelets.minitown.MiniTownGameletScreen
 import com.example.gamelets.paintbycolor.PaintByColorBadgeIllustration
@@ -67,6 +69,9 @@ import com.example.ui.theme.ToyBerrySoft
 import com.example.ui.theme.ToyBrown
 import com.example.ui.theme.ToyBrownDeep
 import com.example.ui.theme.ToyBrownSoft
+import com.example.ui.theme.ToyCedar
+import com.example.ui.theme.ToyCedarDeep
+import com.example.ui.theme.ToyCedarSoft
 import com.example.ui.theme.ToyCobalt
 import com.example.ui.theme.ToyCobaltDeep
 import com.example.ui.theme.ToyCobaltSoft
@@ -407,6 +412,17 @@ object GameletRegistry {
             softBgColor = ToyPlumSoft,
             badgeContent = { mod -> PegboardBadgeIllustration(mod) },
             content = { audio -> RainbowPegboardGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "marblerun",
+            category = GameletCategory.PLAY_SURPRISE,
+            titleRes = R.string.gamelet_marblerun_title,
+            subtitleRes = R.string.gamelet_marblerun_subtitle,
+            primaryColor = ToyCedar,
+            shadowColor = ToyCedarDeep,
+            softBgColor = ToyCedarSoft,
+            badgeContent = { mod -> MarbleRunBadgeIllustration(mod) },
+            content = { audio -> WoodenMarbleRunGameletScreen(audio = audio) },
         ),
     )
 
