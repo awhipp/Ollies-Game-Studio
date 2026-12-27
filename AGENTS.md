@@ -74,6 +74,7 @@ Keep these non-negotiable guardrails intact for every change:
 | `app/src/main/java/com/example/gamelets/pegboard/` | Rainbow Pegboard `8×5` Montessori pegboard (optional guide pattern cards, Undo/Clear, palette-only bare color TTS, SFX-only pegs/patterns), pure-Kotlin state, and hub badge. |
 | `app/src/main/java/com/example/gamelets/marblerun/` | Wooden Marble Run tabletop physics gamelet (`1/120s` circle-vs-segment/circle physics, toggleable diverter switch, chime pegs, per-entity marble styles, finish bell, strictly zero TTS), pure-Kotlin physics, and hub badge. |
 | `app/src/main/res/values/strings.xml` | All user-facing and spoken labels. |
+| `docs/screenshots/` | Optimized `960×600` landscape tablet screenshots (Hub, Favorites, Stage Controls, Parent Settings, and all 24 gamelets) embedded in `README.md`. |
 | `app/src/test/` | JVM unit tests, Robolectric Compose UI tests (`robolectric.properties` pins `sdk=36`), and shared `TestDoubles.kt`. |
 | `gradle/libs.versions.toml` | Centralized dependency and plugin version catalog. |
 | `.github/actions/setup-android/action.yml` | Shared composite action for JDK 21, Gradle, and conditional Android SDK 37 setup. |
@@ -90,6 +91,14 @@ Keep these non-negotiable guardrails intact for every change:
    - Follow the **Audio Restraint & TTS Policy** and **Toddler Gamelet Feel & Physics** rules above.
 4. Add one `GameletDefinition` entry to `GameletRegistry.allGamelets` — the Studio Hub grid, Parent Lock stage frame, immersive mode, and shared audio automatically pick it up.
 5. Add descriptive `Modifier.testTag(...)` markers on interactive elements and cover state/logic with unit or Robolectric tests in `app/src/test/` (reusing `TestDoubles.kt`), including assertions that action buttons emit **no unexpected `spokenPrompts`**.
+6. Update `README.md` (total count and the matching category `<details>` block) and add `docs/screenshots/gamelet-<id>.png` (plus refresh `docs/screenshots/hub.png` if visible in the top grid).
+
+## Keeping README & Screenshots Up to Date
+
+Whenever you **(1) add or remove a gamelet**, or **(2) visibly change** a gamelet, the Studio Hub, the Stage Controls overlay, or the Parent Settings dialog:
+- Update the matching entry, counts, and audio/feature summary in `README.md` so documentation stays accurate to the code.
+- Re-capture the affected `docs/screenshots/*.png` image(s) at landscape tablet resolution (`w1280dp-h800dp-land`, resized to `960×600`) and visually inspect them before committing. No emulator or `/dev/kvm` is required: use a temporary Robolectric Native Graphics test (`@Config(sdk = [36], qualifiers = "w1280dp-h800dp-land")` + `@GraphicsMode(GraphicsMode.Mode.NATIVE)`) with `LocalInspectionMode provides true` for the Hub mascot, `WindowInspector.getGlobalWindowViews()` for dialogs, and `TestDoubles.kt` fakes — then delete the temporary test before committing so no capture scaffolding is left in `app/src/test/`.
+- Optimize PNGs before committing (256-color palette PNG for flat vector screens; lossless RGB PNG for gradient-heavy scenes like Bubble Pop, Firefly Lantern, Lilypad Hop, or sky backdrops) to avoid banding while keeping `docs/screenshots/` lightweight.
 
 ## Build & Test Commands
 
