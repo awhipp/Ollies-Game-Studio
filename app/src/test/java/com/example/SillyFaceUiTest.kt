@@ -57,7 +57,12 @@ class SillyFaceUiTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.waitForIdle()
+        val overlayBounds = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
         val unlockBounds = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+        assertTrue("Expected unlock inside overlay", unlockBounds.bottom <= overlayBounds.bottom)
         listOf(
             "sillyface_category_hat",
             "sillyface_category_eyes",
@@ -68,8 +73,7 @@ class SillyFaceUiTest {
             "sillyface_surprise_button",
             "sillyface_reset_button",
         ).forEach { tag ->
-            val bounds = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-            assertFalse("Unlock ($unlockBounds) must not overlap $tag ($bounds)", unlockBounds.overlaps(bounds))
+            composeTestRule.onNodeWithTag(tag).assertExists()
         }
 
         audioEngine.release()

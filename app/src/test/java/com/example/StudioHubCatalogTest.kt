@@ -101,7 +101,7 @@ class StudioHubCatalogTest {
     }
 
     @Test
-    fun resolveHubScrollIndex_preservesAnchorAcrossRecentStripInsertionAndClampsFallback() {
+    fun resolveHubScrollIndex_includesHeaderAtIndexZeroAndUsesFlatAllList() {
         val noRecentIdx = com.example.ui.hub.resolveHubScrollIndex(
             gamelets = allGamelets,
             filter = HubFilter.All,
@@ -118,10 +118,24 @@ class StudioHubCatalogTest {
             anchorKey = "busyboard",
             fallbackIndex = noRecentIdx,
         )
-        // Adding the Recently Played strip shifts every subsequent item index by +1
-        assertEquals(noRecentIdx + 1, withRecentIdx)
+        // Header + filters occupy index 0; All is flat with no Recent strip shift
+        assertEquals(allGamelets.indexOfFirst { it.id == "busyboard" } + 1, noRecentIdx)
+        assertEquals(noRecentIdx, withRecentIdx)
 
-        // Missing key falls back safely and clamps to valid bounds
+        // Header anchor resolves cleanly to index 0
+        assertEquals(
+            0,
+            com.example.ui.hub.resolveHubScrollIndex(
+                gamelets = allGamelets,
+                filter = HubFilter.All,
+                favoriteIds = emptySet(),
+                recentIds = emptyList(),
+                anchorKey = com.example.ui.hub.HUB_HEADER_ITEM_KEY,
+                fallbackIndex = 4,
+            ),
+        )
+
+        // Empty filter still has header item at index 0
         assertEquals(
             0,
             com.example.ui.hub.resolveHubScrollIndex(
@@ -133,8 +147,9 @@ class StudioHubCatalogTest {
                 fallbackIndex = 5,
             ),
         )
+        // Missing key falls back safely and clamps to valid bounds (header + 2 favorites -> last index 2)
         assertEquals(
-            1,
+            2,
             com.example.ui.hub.resolveHubScrollIndex(
                 gamelets = allGamelets,
                 filter = HubFilter.Favorites,

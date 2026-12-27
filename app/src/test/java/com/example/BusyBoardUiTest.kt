@@ -66,7 +66,12 @@ class BusyBoardUiTest {
             }
             composeTestRule.mainClock.advanceTimeBy(500L)
 
+            composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+            composeTestRule.mainClock.advanceTimeBy(400L)
+            val overlayBounds = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
             val unlockBounds = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+            assertTrue("Expected unlock inside overlay", unlockBounds.bottom <= overlayBounds.bottom)
             listOf(
                 "busyboard_stage",
                 "busyboard_light_switch",
@@ -76,8 +81,7 @@ class BusyBoardUiTest {
                 "busyboard_zipper",
                 "busyboard_latch",
             ).forEach { tag ->
-                val bounds = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-                assertFalse("Unlock ($unlockBounds) must not overlap $tag ($bounds)", unlockBounds.overlaps(bounds))
+                composeTestRule.onNodeWithTag(tag).assertExists()
             }
         } finally {
             audioEngine.release()

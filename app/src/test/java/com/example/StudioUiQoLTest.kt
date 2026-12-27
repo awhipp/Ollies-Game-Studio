@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.audio.SoundEffect
 import com.example.gamelets.coloring.ColoringGameletScreen
@@ -70,19 +71,27 @@ class StudioUiQoLTest {
         composeTestRule.onNodeWithTag("studio_settings_dialog").assertDoesNotExist()
 
         backend.spoken.clear()
-        // Tapping a gamelet card opens unlocked without announcing its title
+        // Tapping a gamelet card opens unlocked with header hidden by default and zero title speech
         composeTestRule.onNodeWithTag("gamelet_card_coloring").performClick()
-        composeTestRule.onNodeWithTag("stage_lock_for_ollie_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("stage_settings_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("stage_lock_for_ollie_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_settings_button").assertDoesNotExist()
         composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
         assertFalse(viewModel.uiState.value.isLocked)
         assertTrue("Expected zero title speech on open, got: ${backend.spoken}", backend.spoken.isEmpty())
+
+        // Tapping the pull-tab reveals unlocked controls without TTS
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.onNodeWithTag("stage_lock_for_ollie_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("stage_settings_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        assertTrue("Expected zero speech toggling stage header, got: ${backend.spoken}", backend.spoken.isEmpty())
 
         audioEngine.release()
     }
 
     @Test
-    fun stage_requires3sHoldToLockAndUnlock_hidesSettingsWhenLocked_usesChimesOnly_andNeverShiftsCanvas() {
+    fun stage_requires3sHoldToLockAndUnlock_autoCollapsesHeader_andNeverShiftsCanvas() {
         val backend = NoOpTtsBackend()
         val effects = mutableListOf<SoundEffect>()
         val audioEngine = createTestAudioEngine(backend = backend, effects = effects)
@@ -101,7 +110,16 @@ class StudioUiQoLTest {
         }
         composeTestRule.mainClock.advanceTimeBy(500L)
 
-        val unlockedCanvasBounds = composeTestRule.onNodeWithTag("coloring_canvas").getUnclippedBoundsInRoot()
+        // Header starts hidden so canvas fills full stage height
+        composeTestRule.onNodeWithTag("stage_header_overlay").assertDoesNotExist()
+        val hiddenCanvasBounds = composeTestRule.onNodeWithTag("coloring_canvas").getUnclippedBoundsInRoot()
+
+        // Expand floating header overlay — canvas bounds MUST NOT shift
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.mainClock.advanceTimeBy(400L)
+        val unlockedExpandedCanvasBounds = composeTestRule.onNodeWithTag("coloring_canvas").getUnclippedBoundsInRoot()
+        assertEquals(hiddenCanvasBounds.top, unlockedExpandedCanvasBounds.top)
+        assertEquals(hiddenCanvasBounds.bottom, unlockedExpandedCanvasBounds.bottom)
 
         // Quick tap on Lock for Ollie does NOT lock
         composeTestRule.onNodeWithTag("stage_lock_for_ollie_button").performTouchInput { click() }
@@ -115,7 +133,7 @@ class StudioUiQoLTest {
         composeTestRule.mainClock.advanceTimeBy(300L)
         assertFalse(viewModel.uiState.value.isLocked)
 
-        // Continuous 3s+ hold locks the stage with LOCK chime and zero speech
+        // Continuous 3s+ hold locks the stage, auto-collapses overlay, plays LOCK chime, zero speech
         composeTestRule.onNodeWithTag("stage_lock_for_ollie_button").performTouchInput { down(center) }
         composeTestRule.mainClock.advanceTimeBy(3200L)
         composeTestRule.onNodeWithTag("stage_lock_for_ollie_button").performTouchInput { up() }
@@ -124,17 +142,23 @@ class StudioUiQoLTest {
         assertTrue(viewModel.uiState.value.isLocked)
         assertTrue(effects.contains(SoundEffect.LOCK))
         assertTrue(backend.spoken.isEmpty())
+        composeTestRule.onNodeWithTag("stage_header_overlay").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+
+        // Tapping pull-tab while locked reveals only HoldToUnlockButton (no Settings/Studio)
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.mainClock.advanceTimeBy(400L)
         composeTestRule.onNodeWithTag("stage_settings_button").assertDoesNotExist()
         composeTestRule.onNodeWithTag("stage_back_to_studio_button").assertDoesNotExist()
         composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertIsDisplayed()
 
-        val unlockBounds = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
-        val smallBrushBounds = composeTestRule.onNodeWithTag("coloring_brush_small").getUnclippedBoundsInRoot()
         val lockedCanvasBounds = composeTestRule.onNodeWithTag("coloring_canvas").getUnclippedBoundsInRoot()
+        assertEquals(hiddenCanvasBounds.top, lockedCanvasBounds.top)
+        assertEquals(hiddenCanvasBounds.bottom, lockedCanvasBounds.bottom)
 
-        assertFalse(unlockBounds.overlaps(smallBrushBounds))
-        assertEquals(unlockedCanvasBounds.top, lockedCanvasBounds.top)
-        assertEquals(unlockedCanvasBounds.bottom, lockedCanvasBounds.bottom)
+        val toggleBounds = composeTestRule.onNodeWithTag("stage_header_toggle_button").getUnclippedBoundsInRoot()
+        val smallBrushBounds = composeTestRule.onNodeWithTag("coloring_brush_small").getUnclippedBoundsInRoot()
+        assertFalse(toggleBounds.overlaps(smallBrushBounds))
 
         // Partial 1.5s hold on Unlock keeps locked
         composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").performTouchInput { down(center) }
@@ -157,7 +181,7 @@ class StudioUiQoLTest {
     }
 
     @Test
-    fun learnGamelets_lockedUnlockButtonDoesNotOverlapTopRightCard() {
+    fun learnGamelets_hiddenHeaderDefaultsClosedAndToggleRevealsUnlockButton() {
         val topRightCards = listOf(
             "animals" to "animals_item_duck",
             "colors" to "colors_item_green",
@@ -184,9 +208,17 @@ class StudioUiQoLTest {
             }
             composeTestRule.waitForIdle()
 
+            composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+            val toggleBounds = composeTestRule.onNodeWithTag("stage_header_toggle_button").getUnclippedBoundsInRoot()
+            assertTrue("Expected toggle >= 48dp tall, got $toggleBounds", (toggleBounds.bottom - toggleBounds.top) >= 48.dp)
+            composeTestRule.onNodeWithTag(cardTag).assertIsDisplayed()
+
+            composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertIsDisplayed()
+            val overlayBounds = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
             val unlockBounds = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
-            val cardBounds = composeTestRule.onNodeWithTag(cardTag).getUnclippedBoundsInRoot()
-            assertFalse(unlockBounds.overlaps(cardBounds))
+            assertTrue("Expected unlock button inside overlay", unlockBounds.bottom <= overlayBounds.bottom)
         }
 
         audioEngine.release()

@@ -53,7 +53,7 @@ class StudioHubOrganizationUiTest {
                 }
             }
 
-            // Default All filter shows all 4 category section headers & >= 48dp unified selectable chip
+            // Default All filter shows NO category section headers and NO recent strip, with 3 large tiles per row
             val allChipBounds = composeTestRule.onNodeWithTag("hub_filter_all").getUnclippedBoundsInRoot()
             assertTrue(
                 "Expected hub_filter_all height >= 48dp, got ${allChipBounds.bottom - allChipBounds.top}",
@@ -68,9 +68,21 @@ class StudioHubOrganizationUiTest {
             assertTrue("Expected no redundant POP on re-tap, got $effects", effects.isEmpty())
 
             listOf("art", "learn", "music_sensory", "play_surprise").forEach { catId ->
-                composeTestRule.onNodeWithTag("gamelet_hub_grid").performScrollToKey("section_$catId")
-                composeTestRule.onNodeWithTag("hub_section_$catId").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("hub_section_$catId").assertDoesNotExist()
             }
+            composeTestRule.onNodeWithTag("hub_recent_strip").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("hub_header_tray_toggle").assertDoesNotExist()
+
+            // Verify 3-column layout and larger tile size on 1280x800
+            val card0 = composeTestRule.onNodeWithTag("gamelet_card_coloring").getUnclippedBoundsInRoot()
+            val card1 = composeTestRule.onNodeWithTag("gamelet_card_animals").getUnclippedBoundsInRoot()
+            val card2 = composeTestRule.onNodeWithTag("gamelet_card_colors").getUnclippedBoundsInRoot()
+            val card3 = composeTestRule.onNodeWithTag("gamelet_card_shapes").getUnclippedBoundsInRoot()
+            assertEquals("Expected first 3 cards on the same row", card0.top, card1.top)
+            assertEquals("Expected first 3 cards on the same row", card1.top, card2.top)
+            assertTrue("Expected card 3 on the next row", card3.top > card0.bottom)
+            assertTrue("Expected wide 3-col card >= 380dp on 1280x800, got ${card0.right - card0.left}", (card0.right - card0.left) >= 380.dp)
+            assertTrue("Expected tall toddler tile >= 196dp, got ${card0.bottom - card0.top}", (card0.bottom - card0.top) >= 196.dp)
 
             // Empty Favorites & Recent show warm friendly cards and emit POP via SemanticsActions.OnClick
             effects.clear()
@@ -102,8 +114,12 @@ class StudioHubOrganizationUiTest {
                 .assertIsSelected()
                 .assertContentDescriptionEquals("Remove Coloring Studio from favorites")
 
-            // Switching to Favorites now displays Coloring Studio
+            // Switching to Favorites via the scrolled header tray closes tray, resets to top, and displays Coloring Studio
+            composeTestRule.onNodeWithTag("hub_header_tray_toggle").performClick()
+            composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("hub_filter_favorites").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("hub_filter_favorites").assertIsSelected()
             composeTestRule.onNodeWithTag("gamelet_card_coloring").assertIsDisplayed()
 
             // Unstarring emits POP, keeps gamelet closed, and restores empty state
@@ -144,10 +160,15 @@ class StudioHubOrganizationUiTest {
                 (chipBounds.bottom - chipBounds.top) >= 48.dp,
             )
 
-            composeTestRule.onNodeWithTag("gamelet_hub_grid").performScrollToKey("coloring")
-            val cardBounds = composeTestRule.onNodeWithTag("gamelet_card_coloring").getUnclippedBoundsInRoot()
-            val cardWidth = cardBounds.right - cardBounds.left
-            assertTrue("Expected spacious adaptive card width >= 260dp on 1024x600, got $cardWidth", cardWidth >= 260.dp)
+            val card0 = composeTestRule.onNodeWithTag("gamelet_card_coloring").getUnclippedBoundsInRoot()
+            val card1 = composeTestRule.onNodeWithTag("gamelet_card_animals").getUnclippedBoundsInRoot()
+            val card2 = composeTestRule.onNodeWithTag("gamelet_card_colors").getUnclippedBoundsInRoot()
+            val card3 = composeTestRule.onNodeWithTag("gamelet_card_shapes").getUnclippedBoundsInRoot()
+            val cardWidth = card0.right - card0.left
+            assertEquals("Expected 3 cards per row on 1024x600", card0.top, card1.top)
+            assertEquals("Expected 3 cards per row on 1024x600", card1.top, card2.top)
+            assertTrue("Expected card 3 on the next row on 1024x600", card3.top > card0.bottom)
+            assertTrue("Expected spacious 3-col card width >= 300dp on 1024x600, got $cardWidth", cardWidth >= 300.dp)
 
             composeTestRule.onNodeWithTag("gamelet_favorite_coloring").performClick()
             composeTestRule.waitForIdle()
@@ -159,7 +180,7 @@ class StudioHubOrganizationUiTest {
     }
 
     @Test
-    fun recentStripAndCategoryFilters_renderNewestFirstAndShowAllCategoryMembers() {
+    fun headerTrayAndCategoryFilters_collapseOnScrollAndRenderNewestFirst() {
         val backend = NoOpTtsBackend()
         val audioEngine = createTestAudioEngine(backend = backend)
         val viewModel = StudioViewModel()
@@ -182,18 +203,30 @@ class StudioHubOrganizationUiTest {
             }
             composeTestRule.waitForIdle()
 
-            // Verify actual visual left-to-right order (newest first: coloring before drums) on Recent strip
-            composeTestRule.onNodeWithTag("hub_recent_strip").assertIsDisplayed()
-            val stripColoring = composeTestRule.onNodeWithTag("hub_recent_card_coloring").getUnclippedBoundsInRoot()
-            val stripDrums = composeTestRule.onNodeWithTag("hub_recent_card_drums").getUnclippedBoundsInRoot()
-            assertTrue(
-                "Expected coloring ($stripColoring) before drums ($stripDrums) in Recent strip",
-                stripColoring.left < stripDrums.left,
-            )
+            // Flat All tab hides the Recent strip even when recents exist
+            composeTestRule.onNodeWithTag("hub_recent_strip").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("hub_header_tray_toggle").assertDoesNotExist()
 
-            // Music & Sensory category shows all 4 members and hides Art gamelets
+            // Scroll past item 0 -> header scrolls off and floating tray toggle appears
+            composeTestRule.onNodeWithTag("gamelet_hub_grid").performScrollToKey("feedfriend")
+            composeTestRule.waitForIdle()
+            val trayToggleBounds = composeTestRule.onNodeWithTag("hub_header_tray_toggle").getUnclippedBoundsInRoot()
+            assertTrue(
+                "Expected hub_header_tray_toggle height >= 48dp, got ${trayToggleBounds.bottom - trayToggleBounds.top}",
+                (trayToggleBounds.bottom - trayToggleBounds.top) >= 48.dp,
+            )
+            composeTestRule.onNodeWithTag("hub_header_tray").assertDoesNotExist()
+
+            // Tapping toggle opens floating tray overlay; selecting Music & Sensory closes tray and resets to top
+            composeTestRule.onNodeWithTag("hub_header_tray_toggle").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("hub_header_tray").assertIsDisplayed()
+
             composeTestRule.onNodeWithTag("hub_filter_bar").performScrollToKey("filter_music_sensory")
             composeTestRule.onNodeWithTag("hub_filter_category_music_sensory").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("hub_header_tray").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("hub_header_tray_toggle").assertDoesNotExist()
             listOf("xylophone", "bubbles", "drums", "busyboard").forEach { id ->
                 composeTestRule.onNodeWithTag("gamelet_card_$id").assertIsDisplayed()
             }
@@ -209,9 +242,8 @@ class StudioHubOrganizationUiTest {
                 gridColoring.left < gridDrums.left,
             )
 
-            // Tapping a card on the All Recent strip opens it unlocked without TTS
-            composeTestRule.onNodeWithTag("hub_filter_all").performClick()
-            composeTestRule.onNodeWithTag("hub_recent_card_drums").performClick()
+            // Tapping a card on Recent opens it unlocked without TTS
+            composeTestRule.onNodeWithTag("gamelet_card_drums").performClick()
             composeTestRule.waitForIdle()
             assertEquals("drums", viewModel.uiState.value.activeGameletId)
             assertFalse(viewModel.uiState.value.isLocked)
@@ -258,7 +290,7 @@ class StudioHubOrganizationUiTest {
 
             // Pause autoAdvance because Feed the Friend and Mini Town run continuous frame tickers
             composeTestRule.mainClock.autoAdvance = false
-            // First launch from far down the grid (0 -> 1 Recently Played strip appears on return)
+            // First launch from far down the grid (header is scrolled off)
             composeTestRule.onNodeWithTag("gamelet_hub_grid").performScrollToKey("feedfriend")
             composeTestRule.mainClock.advanceTimeBy(120L)
             composeTestRule.onNodeWithTag("gamelet_card_feedfriend").assertIsDisplayed()
@@ -266,25 +298,67 @@ class StudioHubOrganizationUiTest {
             composeTestRule.mainClock.advanceTimeBy(500L)
             assertEquals("feedfriend", viewModel.uiState.value.activeGameletId)
 
-            // Return via Studio Back button -> scrolled spot should remain visible
+            // Open collapsed stage header overlay and return via Studio Back button -> scrolled spot remains visible
+            composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+            composeTestRule.mainClock.advanceTimeBy(400L)
             composeTestRule.onNodeWithTag("stage_back_to_studio_button").performClick()
             composeTestRule.mainClock.advanceTimeBy(500L)
             composeTestRule.onNodeWithTag("gamelet_card_feedfriend").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("hub_header_tray_toggle").assertIsDisplayed()
 
             // Re-open another lower card and return -> still stays scrolled down
             composeTestRule.onNodeWithTag("gamelet_card_minitown").assertIsDisplayed()
             composeTestRule.onNodeWithTag("gamelet_card_minitown").performClick()
             composeTestRule.mainClock.advanceTimeBy(500L)
+            composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+            composeTestRule.mainClock.advanceTimeBy(400L)
             composeTestRule.onNodeWithTag("stage_back_to_studio_button").performClick()
             composeTestRule.mainClock.advanceTimeBy(500L)
             composeTestRule.onNodeWithTag("gamelet_card_minitown").assertIsDisplayed()
 
-            // Switching filters resets scroll back to top
+            // Opening the floating tray and switching filters resets scroll back to top and auto-dismisses tray
+            composeTestRule.onNodeWithTag("hub_header_tray_toggle").performClick()
+            composeTestRule.mainClock.advanceTimeBy(300L)
             composeTestRule.onNodeWithTag("hub_filter_category_art").performClick()
-            composeTestRule.mainClock.advanceTimeBy(160L)
+            composeTestRule.mainClock.advanceTimeBy(300L)
+            composeTestRule.onNodeWithTag("hub_header_tray").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("hub_header_and_filters").assertIsDisplayed()
+
             composeTestRule.onNodeWithTag("hub_filter_all").performClick()
-            composeTestRule.mainClock.advanceTimeBy(160L)
-            composeTestRule.onNodeWithTag("hub_recent_strip").assertIsDisplayed()
+            composeTestRule.mainClock.advanceTimeBy(300L)
+            composeTestRule.onNodeWithTag("hub_header_and_filters").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("hub_header_tray_toggle").assertDoesNotExist()
+        } finally {
+            audioEngine.release()
+        }
+    }
+
+    @Test
+    fun hub_scrollingBackToTopAutoDismissesOpenHeaderTray() {
+        val audioEngine = createTestAudioEngine()
+        val viewModel = StudioViewModel()
+        try {
+            composeTestRule.setContent {
+                OlliesStudioTheme {
+                    OlliesStudioApp(
+                        audioEngine = audioEngine,
+                        onLockedStateChanged = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+
+            composeTestRule.onNodeWithTag("gamelet_hub_grid").performScrollToKey("feedfriend")
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("hub_header_tray_toggle").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("hub_header_tray").assertIsDisplayed()
+
+            composeTestRule.onNodeWithTag("gamelet_hub_grid").performScrollToKey(com.example.ui.hub.HUB_HEADER_ITEM_KEY)
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("hub_header_tray").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("hub_header_tray_toggle").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("hub_header_and_filters").assertIsDisplayed()
         } finally {
             audioEngine.release()
         }

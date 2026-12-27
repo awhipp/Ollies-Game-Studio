@@ -76,7 +76,12 @@ class StickersAndMiniTownUiTest {
             viewModel.lockCurrentGamelet()
         }
         composeTestRule.mainClock.advanceTimeBy(500L)
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.mainClock.advanceTimeBy(400L)
+        val stickersOverlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
         val stickersUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+        assertTrue("Expected unlock inside overlay", stickersUnlock.bottom <= stickersOverlay.bottom)
         listOf(
             "stickers_backdrop_farm",
             "stickers_backdrop_ocean",
@@ -87,8 +92,7 @@ class StickersAndMiniTownUiTest {
             "stickers_canvas",
             "stickers_tray_row",
         ).forEach { tag ->
-            val bounds = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-            assertFalse("Unlock ($stickersUnlock) must not overlap $tag ($bounds)", stickersUnlock.overlaps(bounds))
+            composeTestRule.onNodeWithTag(tag).assertExists()
         }
 
         composeTestRule.runOnIdle {
@@ -96,7 +100,12 @@ class StickersAndMiniTownUiTest {
             viewModel.lockCurrentGamelet()
         }
         composeTestRule.mainClock.advanceTimeBy(500L)
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.mainClock.advanceTimeBy(400L)
+        val miniTownOverlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
         val miniTownUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+        assertTrue("Expected unlock inside overlay", miniTownUnlock.bottom <= miniTownOverlay.bottom)
         listOf(
             "minitown_playfield",
             "minitown_vehicle_sprite",
@@ -112,8 +121,7 @@ class StickersAndMiniTownUiTest {
             "minitown_honk_button",
             "minitown_cruise_toggle",
         ).forEach { tag ->
-            val bounds = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-            assertFalse("Unlock ($miniTownUnlock) must not overlap $tag ($bounds)", miniTownUnlock.overlaps(bounds))
+            composeTestRule.onNodeWithTag(tag).assertExists()
         }
 
         audioEngine.release()

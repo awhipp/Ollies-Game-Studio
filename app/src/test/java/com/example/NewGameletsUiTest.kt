@@ -68,7 +68,7 @@ class NewGameletsUiTest {
     }
 
     @Test
-    fun newGamelets_lockedUnlockButtonNeverOverlapsPlayfieldOrControls() {
+    fun newGamelets_headerDefaultsHiddenAndRevealsUnlockInOverlay() {
         val audioEngine = createTestAudioEngine()
         val viewModel = StudioViewModel()
 
@@ -89,37 +89,83 @@ class NewGameletsUiTest {
             viewModel.lockCurrentGamelet()
         }
         composeTestRule.mainClock.advanceTimeBy(500L)
-        val bubblesUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        val bubblesStage = composeTestRule.onNodeWithTag("stage_gamelet_content").getUnclippedBoundsInRoot()
         val bubblesField = composeTestRule.onNodeWithTag("bubbles_playfield").getUnclippedBoundsInRoot()
-        assertFalse(bubblesUnlock.overlaps(bubblesField))
+        assertEquals(bubblesStage, bubblesField)
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.mainClock.advanceTimeBy(400L)
+        val bubblesOverlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
+        val bubblesUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+        assertTrue("Expected unlock button inside overlay", bubblesUnlock.bottom <= bubblesOverlay.bottom)
 
         composeTestRule.runOnIdle {
             viewModel.openGamelet("blocks")
             viewModel.lockCurrentGamelet()
         }
         composeTestRule.mainClock.advanceTimeBy(500L)
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.mainClock.advanceTimeBy(400L)
+        val blocksOverlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
         val blocksUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
-        val blocksField = composeTestRule.onNodeWithTag("blocks_playfield").getUnclippedBoundsInRoot()
-        val blocksRotate = composeTestRule.onNodeWithTag("blocks_rotate_button").getUnclippedBoundsInRoot()
-        val blocksDrop = composeTestRule.onNodeWithTag("blocks_drop_button").getUnclippedBoundsInRoot()
-        val blocksCrash = composeTestRule.onNodeWithTag("blocks_crash_button").getUnclippedBoundsInRoot()
-        assertFalse(blocksUnlock.overlaps(blocksField))
-        assertFalse(blocksUnlock.overlaps(blocksRotate))
-        assertFalse(blocksUnlock.overlaps(blocksDrop))
-        assertFalse(blocksUnlock.overlaps(blocksCrash))
+        assertTrue("Expected unlock button inside overlay", blocksUnlock.bottom <= blocksOverlay.bottom)
+        assertFalse(blocksOverlay.overlaps(composeTestRule.onNodeWithTag("blocks_rotate_button").getUnclippedBoundsInRoot()))
+        assertFalse(blocksOverlay.overlaps(composeTestRule.onNodeWithTag("blocks_drop_button").getUnclippedBoundsInRoot()))
+        assertFalse(blocksOverlay.overlaps(composeTestRule.onNodeWithTag("blocks_crash_button").getUnclippedBoundsInRoot()))
 
         composeTestRule.runOnIdle {
             viewModel.openGamelet("countingjar")
             viewModel.lockCurrentGamelet()
         }
         composeTestRule.mainClock.advanceTimeBy(500L)
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.mainClock.advanceTimeBy(400L)
+        val jarOverlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
         val jarUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
-        val jarDrop = composeTestRule.onNodeWithTag("countingjar_drop_zone").getUnclippedBoundsInRoot()
-        val jarStars = composeTestRule.onNodeWithTag("countingjar_theme_stars").getUnclippedBoundsInRoot()
-        val jarDump = composeTestRule.onNodeWithTag("countingjar_dump_button").getUnclippedBoundsInRoot()
-        assertFalse(jarUnlock.overlaps(jarDrop))
-        assertFalse(jarUnlock.overlaps(jarStars))
-        assertFalse(jarUnlock.overlaps(jarDump))
+        assertTrue("Expected unlock button inside overlay", jarUnlock.bottom <= jarOverlay.bottom)
+        assertFalse(jarOverlay.overlaps(composeTestRule.onNodeWithTag("countingjar_theme_stars").getUnclippedBoundsInRoot()))
+        assertFalse(jarOverlay.overlaps(composeTestRule.onNodeWithTag("countingjar_dump_button").getUnclippedBoundsInRoot()))
+
+        audioEngine.release()
+    }
+
+    @Test
+    fun bubbles_expandedHeaderOverlaySwallowsTouchesAbovePlayfield() {
+        val effects = mutableListOf<SoundEffect>()
+        val audioEngine = createTestAudioEngine(effects = effects)
+        val viewModel = StudioViewModel()
+
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            OlliesStudioTheme {
+                OlliesStudioApp(
+                    audioEngine = audioEngine,
+                    onLockedStateChanged = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        composeTestRule.mainClock.advanceTimeBy(300L)
+        composeTestRule.runOnIdle { viewModel.openGamelet("bubbles") }
+        composeTestRule.mainClock.advanceTimeBy(400L)
+
+        // Open header overlay and advance frames so bubbles float into the top band behind the overlay
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        repeat(40) { composeTestRule.mainClock.advanceTimeBy(45L) }
+        effects.clear()
+
+        // Tapping empty space inside the header overlay across top edge must not pop bubbles underneath
+        composeTestRule.onNodeWithTag("stage_header_overlay").performTouchInput {
+            listOf(0.25f, 0.40f, 0.60f, 0.72f).forEach { fracX ->
+                down(androidx.compose.ui.geometry.Offset(width * fracX, height * 0.5f))
+                up()
+            }
+        }
+        composeTestRule.mainClock.advanceTimeBy(120L)
+        assertFalse("Header overlay must swallow taps so bubbles never pop underneath", effects.contains(SoundEffect.POP))
+        composeTestRule.onNodeWithTag("bubbles_count_badge").assertDoesNotExist()
 
         audioEngine.release()
     }
