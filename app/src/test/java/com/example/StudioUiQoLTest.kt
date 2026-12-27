@@ -230,6 +230,8 @@ class StudioUiQoLTest {
             override fun playEffect(effect: SoundEffect) {
                 effects += effect
             }
+            override fun playNote(noteIndex: Int) = Unit
+            override fun speakAnimal(animalId: String, text: String, noteIndex: Int) = Unit
         }
 
         composeTestRule.setContent {

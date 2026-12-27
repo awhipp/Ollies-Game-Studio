@@ -24,6 +24,8 @@ class StudioAudioEngineTest {
         var stopCount = 0
         var shutdownCount = 0
         val spoken = mutableListOf<String>()
+        val spokenIds = mutableListOf<String>()
+        private var utteranceListener: ((String) -> Unit)? = null
 
         override fun configureDefaults() {
             events += "configure"
@@ -41,6 +43,7 @@ class StudioAudioEngineTest {
 
         override fun speak(text: String, utteranceId: String) {
             spoken += text
+            spokenIds += utteranceId
             events += "speak:$text"
         }
 
@@ -53,12 +56,23 @@ class StudioAudioEngineTest {
             shutdownCount++
             events += "shutdown"
         }
+
+        override fun setOnUtteranceFinished(listener: (utteranceId: String) -> Unit) {
+            utteranceListener = listener
+        }
+
+        fun finishUtterance(utteranceId: String) {
+            utteranceListener?.invoke(utteranceId)
+        }
     }
 
     private fun TestScope.createEngine(
         backend: FakeTtsBackend,
         playedNotes: MutableList<Int> = mutableListOf(),
         playedEffects: MutableList<SoundEffect> = mutableListOf(),
+        playedAnimals: MutableList<String> = mutableListOf(),
+        onStopAnimal: () -> Unit = {},
+        ttsReady: Boolean = true,
     ): StudioAudioEngine {
         val dispatcher = StandardTestDispatcher(testScheduler)
         return StudioAudioEngine(
@@ -66,10 +80,13 @@ class StudioAudioEngineTest {
             onPlayEffect = { playedEffects += it },
             onReleaseSynth = {},
             ttsFactory = { onReady ->
-                onReady()
+                if (ttsReady) onReady()
                 backend
             },
             dispatcher = dispatcher,
+            onPlayAnimalSound = { playedAnimals += it },
+            onStopAnimalSound = onStopAnimal,
+            onReleaseAnimalSounds = {},
         )
     }
 
@@ -153,6 +170,137 @@ class StudioAudioEngineTest {
         assertEquals(emptyList<SoundEffect>(), effects)
         assertEquals(emptyList<Int>(), notes)
         assertEquals(listOf("Circle"), backend.spoken)
+        engine.release()
+    }
+
+    @Test
+    fun playNote_playsMarimbaWithoutTts_andRespectsSoundEffectsOff() = runTest {
+        val backend = FakeTtsBackend()
+        val notes = mutableListOf<Int>()
+        val engine = createEngine(backend, playedNotes = notes)
+
+        engine.playNote(3)
+        engine.playNote(7)
+        assertEquals(listOf(3, 7), notes)
+        assertEquals(emptyList<String>(), backend.spoken)
+
+        engine.soundEffectsEnabled = false
+        engine.playNote(1)
+        assertEquals(listOf(3, 7), notes)
+        engine.release()
+    }
+
+    @Test
+    fun speakAnimal_voiceAndSoundsOn_waitsForUtteranceDoneWithoutDoublePlay() = runTest {
+        val backend = FakeTtsBackend()
+        val animals = mutableListOf<String>()
+        val engine = createEngine(backend, playedAnimals = animals)
+
+        engine.speakAnimal(animalId = "cow", text = "Peek-a-boo! Cow!", noteIndex = 2)
+        assertEquals(listOf("Peek-a-boo! Cow!"), backend.spoken)
+        assertEquals(emptyList<String>(), animals)
+
+        backend.finishUtterance(backend.spokenIds.single())
+        assertEquals(listOf("cow"), animals)
+
+        // Fallback timer should already be cancelled (no duplicate moo)
+        advanceTimeBy(StudioAudioEngine.ANIMAL_SOUND_FALLBACK_MS + 500L)
+        runCurrent()
+        assertEquals(listOf("cow"), animals)
+        engine.release()
+    }
+
+    @Test
+    fun speakAnimal_fallsBackAfterTimeout_whenUtteranceCallbackDoesNotFire() = runTest {
+        val backend = FakeTtsBackend()
+        val animals = mutableListOf<String>()
+        val engine = createEngine(backend, playedAnimals = animals)
+
+        engine.speakAnimal(animalId = "duck", text = "Duck", noteIndex = 3)
+        advanceTimeBy(StudioAudioEngine.ANIMAL_SOUND_FALLBACK_MS - 100L)
+        runCurrent()
+        assertEquals(emptyList<String>(), animals)
+
+        advanceTimeBy(150L)
+        runCurrent()
+        assertEquals(listOf("duck"), animals)
+        engine.release()
+    }
+
+    @Test
+    fun speakAnimal_respectsVoiceOff_soundsOff_andTtsNotReady() = runTest {
+        val backend = FakeTtsBackend()
+        val animals = mutableListOf<String>()
+        val engine = createEngine(backend, playedAnimals = animals)
+
+        // Voice OFF + Sounds ON -> immediate animal sound, no speech
+        engine.voiceMode = VoiceMode.OFF
+        engine.speakAnimal(animalId = "frog", text = "Frog", noteIndex = 6)
+        assertEquals(emptyList<String>(), backend.spoken)
+        assertEquals(listOf("frog"), animals)
+
+        // Voice OFF + Sounds OFF -> silent
+        engine.soundEffectsEnabled = false
+        engine.speakAnimal(animalId = "lion", text = "Lion", noteIndex = 4)
+        assertEquals(emptyList<String>(), backend.spoken)
+        assertEquals(listOf("frog"), animals)
+
+        // Voice ON + Sounds OFF -> speech only
+        engine.voiceMode = VoiceMode.NORMAL
+        engine.speakAnimal(animalId = "monkey", text = "Monkey", noteIndex = 7)
+        advanceTimeBy(StudioAudioEngine.ANIMAL_SOUND_FALLBACK_MS + 200L)
+        runCurrent()
+        assertEquals(listOf("Monkey"), backend.spoken)
+        assertEquals(listOf("frog"), animals)
+        engine.release()
+
+        // TTS not ready + Sounds ON -> plays sound immediately
+        val notReadyAnimals = mutableListOf<String>()
+        val notReadyEngine = createEngine(FakeTtsBackend(), playedAnimals = notReadyAnimals, ttsReady = false)
+        notReadyEngine.speakAnimal(animalId = "dog", text = "Dog", noteIndex = 0)
+        assertEquals(listOf("dog"), notReadyAnimals)
+        notReadyEngine.release()
+    }
+
+    @Test
+    fun speakAnimal_rapidTapCancelsPreviousAnimalAndIgnoresStaleCallback() = runTest {
+        val backend = FakeTtsBackend()
+        val animals = mutableListOf<String>()
+        var stopCount = 0
+        val engine = createEngine(
+            backend = backend,
+            playedAnimals = animals,
+            onStopAnimal = { stopCount++ },
+        )
+
+        engine.speakAnimal(animalId = "dog", text = "Dog", noteIndex = 0)
+        val firstId = backend.spokenIds.last()
+        engine.speakAnimal(animalId = "cat", text = "Cat", noteIndex = 1)
+        val secondId = backend.spokenIds.last()
+        assertTrue(stopCount >= 2)
+
+        // Stale completion for Dog must be ignored
+        backend.finishUtterance(firstId)
+        assertEquals(emptyList<String>(), animals)
+
+        backend.finishUtterance(secondId)
+        assertEquals(listOf("cat"), animals)
+
+        // Mutating settings or calling speakPrompt cancels pending sound & stops playback
+        val stopsBeforeMute = stopCount
+        engine.speakAnimal(animalId = "lion", text = "Lion", noteIndex = 4)
+        engine.soundEffectsEnabled = false
+        advanceTimeBy(StudioAudioEngine.ANIMAL_SOUND_FALLBACK_MS + 500L)
+        runCurrent()
+        assertTrue(stopCount > stopsBeforeMute)
+        assertEquals(listOf("cat"), animals)
+
+        engine.soundEffectsEnabled = true
+        engine.speakAnimal(animalId = "elephant", text = "Elephant", noteIndex = 5)
+        engine.speakPrompt("Hide again!")
+        advanceTimeBy(StudioAudioEngine.ANIMAL_SOUND_FALLBACK_MS + 500L)
+        runCurrent()
+        assertEquals(listOf("cat"), animals)
         engine.release()
     }
 }

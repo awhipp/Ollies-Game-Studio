@@ -19,6 +19,10 @@ import com.example.gamelets.learn.ColorsGameletScreen
 import com.example.gamelets.learn.PaintSplashIllustration
 import com.example.gamelets.learn.ShapeIllustration
 import com.example.gamelets.learn.ShapesGameletScreen
+import com.example.gamelets.peekaboo.PeekabooBadgeIllustration
+import com.example.gamelets.peekaboo.PeekabooGameletScreen
+import com.example.gamelets.xylophone.XylophoneBadgeIllustration
+import com.example.gamelets.xylophone.XylophoneGameletScreen
 import com.example.ui.theme.InkNavy
 import com.example.ui.theme.ToyBerry
 import com.example.ui.theme.ToyBerryDeep
@@ -30,10 +34,15 @@ import com.example.ui.theme.ToyMeadow
 import com.example.ui.theme.ToyMeadowDeep
 import com.example.ui.theme.ToyMeadowSoft
 import com.example.ui.theme.ToyOrange
+import com.example.ui.theme.ToyOrangeDeep
+import com.example.ui.theme.ToyOrangeSoft
 import com.example.ui.theme.ToySky
 import com.example.ui.theme.ToySkyDeep
 import com.example.ui.theme.ToySkySoft
 import com.example.ui.theme.ToySun
+import com.example.ui.theme.ToyTeal
+import com.example.ui.theme.ToyTealDeep
+import com.example.ui.theme.ToyTealSoft
 
 /**
  * Central plugin-style registry of all gamelets in Ollie's Game Studio.
@@ -97,6 +106,26 @@ object GameletRegistry {
                 )
             },
             content = { audio -> ShapesGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "xylophone",
+            titleRes = R.string.gamelet_xylophone_title,
+            subtitleRes = R.string.gamelet_xylophone_subtitle,
+            primaryColor = ToyTeal,
+            shadowColor = ToyTealDeep,
+            softBgColor = ToyTealSoft,
+            badgeContent = { mod -> XylophoneBadgeIllustration(mod) },
+            content = { audio -> XylophoneGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "peekaboo",
+            titleRes = R.string.gamelet_peekaboo_title,
+            subtitleRes = R.string.gamelet_peekaboo_subtitle,
+            primaryColor = ToyOrange,
+            shadowColor = ToyOrangeDeep,
+            softBgColor = ToyOrangeSoft,
+            badgeContent = { mod -> PeekabooBadgeIllustration(mod) },
+            content = { audio -> PeekabooGameletScreen(audio = audio) },
         ),
     )
 

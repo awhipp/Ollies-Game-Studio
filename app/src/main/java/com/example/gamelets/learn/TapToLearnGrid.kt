@@ -54,6 +54,7 @@ fun TapToLearnGrid(
     },
     artwork: @Composable (item: LearningCardItem, tapCount: Int, modifier: Modifier) -> Unit,
     modifier: Modifier = Modifier,
+    onItemTap: ((item: LearningCardItem, label: String) -> Unit)? = null,
 ) {
     val rows = remember(items, columns) { items.chunked(columns) }
 
@@ -77,6 +78,7 @@ fun TapToLearnGrid(
                         audio = audio,
                         burstColors = burstColorsForItem(item),
                         artwork = artwork,
+                        onItemTap = onItemTap,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),
@@ -94,6 +96,7 @@ private fun LearningTileCard(
     audio: GameletAudioCallbacks,
     burstColors: List<Color>,
     artwork: @Composable (item: LearningCardItem, tapCount: Int, modifier: Modifier) -> Unit,
+    onItemTap: ((item: LearningCardItem, label: String) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(item.labelRes)
@@ -109,7 +112,11 @@ private fun LearningTileCard(
         testTag = "${gameletId}_item_${item.id}",
         onClick = {
             tapCount++
-            audio.speakItem(text = label, noteIndex = item.noteIndex)
+            if (onItemTap != null) {
+                onItemTap(item, label)
+            } else {
+                audio.speakItem(text = label, noteIndex = item.noteIndex)
+            }
         },
         modifier = modifier,
     ) {

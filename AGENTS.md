@@ -11,6 +11,7 @@ Keep these non-negotiable guardrails intact for every change:
 - **Toddler-safe UX**: Optimize for landscape tablet displays, large touch targets, crisp high-contrast visuals, and clear spoken audio labels.
 - **Parent Lock integrity**: Never weaken or bypass the 3-second hold-to-unlock control or the `BackHandler` swallow when `isLocked == true`.
 - **Sideload distribution**: This app is not distributed through the Play Store. APKs are published directly to GitHub Releases and sideloaded onto tablets.
+- **Open-source CC0 assets**: Where possible, prefer lightweight open-source CC0 assets (bundled offline in `res/raw/` or `res/drawable/`) for efficiency and polish, and document source/license attribution in the repository. When suitable CC0 assets aren't readily available, keep offline procedural synthesis or vector artwork behind clean swappable interfaces.
 
 ## Repository Map
 
@@ -25,11 +26,14 @@ Keep these non-negotiable guardrails intact for every change:
 | `app/src/main/java/com/example/ui/components/ToyComponents.kt` | Shared tactile UI primitives (`ToyBlockCard`, `ToyPillButton`, `holdToConfirm`, `HoldToLockButton`, `HoldToUnlockButton`, `SettingsIconButton`, `SparkleBurstOverlay`). |
 | `app/src/main/java/com/example/ui/theme/` | Sunny Storybook Toybox palette (`Color.kt`), Material 3 theme (`Theme.kt`), `FredokaFontFamily` / `NunitoFontFamily` (`Type.kt`). |
 | `app/src/main/java/com/example/audio/StudioAudioEngine.kt` | Toddler-paced `TextToSpeech` controller (`QUEUE_FLUSH` for rapid taps) paired with synthesized chimes. |
-| `app/src/main/java/com/example/audio/PlayfulSoundSynth.kt` | Offline PCM marimba and playful chime synthesizer (gracefully no-ops in headless/test envs). |
+| `app/src/main/java/com/example/audio/PlayfulSoundSynth.kt` | Offline PCM marimba and playful chime synthesizer with cached pentatonic `AudioTrack` slots. |
+| `app/src/main/java/com/example/audio/AnimalSoundSynth.kt` | Offline PCM animal sound synthesizer behind `AnimalSoundBackend` (swappable for CC0 `SoundPool` clips). |
 | `app/src/main/java/com/example/gamelets/GameletContract.kt` | Plugin interfaces: `GameletDefinition`, `GameletAudioCallbacks`, `LearningCardItem`. |
 | `app/src/main/java/com/example/gamelets/GameletRegistry.kt` | Central registry (`allGamelets`) automatically consumed by the hub and stage frame. |
 | `app/src/main/java/com/example/gamelets/coloring/` | Coloring Studio screen and vector drawing templates. |
 | `app/src/main/java/com/example/gamelets/learn/` | Animal Friends, Color Splash, Shape Playground, and reusable `TapToLearnGrid.kt`. |
+| `app/src/main/java/com/example/gamelets/xylophone/` | Rainbow Xylophone screen, pure-Kotlin hit-testing/glissando tracker, and hub badge. |
+| `app/src/main/java/com/example/gamelets/peekaboo/` | Peek-a-Boo Doors hide-and-seek screen, shuffle/reveal state logic, and hiding-spot illustrations. |
 | `app/src/main/res/values/strings.xml` | All user-facing and spoken labels. |
 | `app/src/test/` | JVM unit tests and Robolectric tests (`robolectric.properties` pins `sdk=36`). |
 | `gradle/libs.versions.toml` | Centralized dependency and plugin version catalog. |

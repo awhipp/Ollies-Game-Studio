@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,7 @@ internal interface TtsBackend {
     fun speak(text: String, utteranceId: String)
     fun stop()
     fun shutdown()
+    fun setOnUtteranceFinished(listener: (utteranceId: String) -> Unit) = Unit
 }
 
 private class AndroidTtsBackend(
@@ -42,10 +44,38 @@ private class AndroidTtsBackend(
     onReady: () -> Unit,
 ) : TtsBackend {
 
+    @Volatile
+    private var onUtteranceFinished: ((String) -> Unit)? = null
+
     private val engine: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
         if (status == TextToSpeech.SUCCESS) {
             onReady()
         }
+    }
+
+    init {
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId != null) {
+                    onUtteranceFinished?.invoke(utteranceId)
+                }
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                if (utteranceId != null) {
+                    onUtteranceFinished?.invoke(utteranceId)
+                }
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                if (utteranceId != null) {
+                    onUtteranceFinished?.invoke(utteranceId)
+                }
+            }
+        })
     }
 
     override fun configureDefaults() {
@@ -84,11 +114,16 @@ private class AndroidTtsBackend(
         engine.stop()
         engine.shutdown()
     }
+
+    override fun setOnUtteranceFinished(listener: (utteranceId: String) -> Unit) {
+        onUtteranceFinished = listener
+    }
 }
 
 /**
  * Shared studio audio controller combining clear toddler-paced Text-to-Speech
- * with instant playful sound effects. Supports rapid toddler tapping via QUEUE_FLUSH.
+ * with instant playful sound effects and offline animal sounds. Supports rapid
+ * toddler tapping via QUEUE_FLUSH and cancels pending delayed audio on re-tap.
  */
 class StudioAudioEngine internal constructor(
     private val onPlayMarimba: (noteIndex: Int) -> Unit,
@@ -96,24 +131,33 @@ class StudioAudioEngine internal constructor(
     private val onReleaseSynth: () -> Unit,
     ttsFactory: (onReady: () -> Unit) -> TtsBackend?,
     dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val onPlayAnimalSound: (animalId: String) -> Unit = {},
+    private val onStopAnimalSound: () -> Unit = {},
+    private val onReleaseAnimalSounds: () -> Unit = {},
 ) {
     constructor(context: Context) : this(
         synth = PlayfulSoundSynth(),
+        animalSounds = AnimalSoundSynth(),
         appContext = context.applicationContext,
     )
 
     private constructor(
         synth: PlayfulSoundSynth,
+        animalSounds: AnimalSoundBackend,
         appContext: Context,
     ) : this(
         onPlayMarimba = { noteIndex -> synth.playMarimbaNote(noteIndex) },
         onPlayEffect = { effect -> synth.playEffect(effect) },
         onReleaseSynth = { synth.release() },
         ttsFactory = { onReady -> AndroidTtsBackend(appContext, onReady) },
+        onPlayAnimalSound = { animalId -> animalSounds.play(animalId) },
+        onStopAnimalSound = { animalSounds.stop() },
+        onReleaseAnimalSounds = { animalSounds.release() },
     )
 
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val utteranceCounter = AtomicInteger(0)
+    private val animalLock = Any()
 
     @Volatile
     private var isTtsReady = false
@@ -123,14 +167,19 @@ class StudioAudioEngine internal constructor(
 
     @Volatile
     var soundEffectsEnabled: Boolean = true
+        set(value) {
+            field = value
+            if (!value) {
+                cancelPendingAnimalSound()
+            }
+        }
 
     @Volatile
     var voiceMode: VoiceMode = VoiceMode.GENTLE
         set(value) {
             field = value
             if (value == VoiceMode.OFF) {
-                pendingSpeechJob?.cancel()
-                pendingSpeechJob = null
+                cancelPendingAudio()
                 tts?.stop()
             } else {
                 applySpeechTuning()
@@ -138,6 +187,8 @@ class StudioAudioEngine internal constructor(
         }
 
     private var pendingSpeechJob: Job? = null
+    private var pendingAnimalSoundJob: Job? = null
+    private var pendingAnimalUtterance: Pair<String, String>? = null
 
     private var tts: TtsBackend? = null
 
@@ -148,6 +199,9 @@ class StudioAudioEngine internal constructor(
             } else {
                 handleTtsReady()
             }
+        }
+        created?.setOnUtteranceFinished { utteranceId ->
+            triggerPendingAnimalSound(utteranceId)
         }
         tts = created
         if (readyBeforeInitFinished && created != null) {
@@ -180,10 +234,10 @@ class StudioAudioEngine internal constructor(
     /**
      * Plays a brief cheerful marimba chime (if enabled) followed immediately by
      * crisp spoken pronunciation of [text] (unless voice is off). Interrupts any
-     * previous queued word so rapid toddler tapping always stays responsive and clear.
+     * previous queued word or animal sound so rapid toddler tapping stays clear.
      */
     fun speakItem(text: String, noteIndex: Int = 0) {
-        pendingSpeechJob?.cancel()
+        cancelPendingAudio()
         if (soundEffectsEnabled) {
             onPlayMarimba(noteIndex)
         }
@@ -200,9 +254,54 @@ class StudioAudioEngine internal constructor(
      * Speaks a short announcement cleanly without a marimba chime.
      */
     fun speakPrompt(text: String) {
-        pendingSpeechJob?.cancel()
+        cancelPendingAudio()
         if (voiceMode == VoiceMode.OFF) return
         speakNow(text)
+    }
+
+    /**
+     * Plays a pure C-major pentatonic marimba note with zero TTS chatter.
+     */
+    fun playNote(noteIndex: Int) {
+        if (soundEffectsEnabled) {
+            onPlayMarimba(noteIndex)
+        }
+    }
+
+    /**
+     * Speaks [text] (when voice is enabled) and plays the matching animal sound
+     * (when sound effects are enabled). Cancels any queued speech or delayed/active
+     * animal sound from earlier taps so rapid toddler tapping never piles up.
+     */
+    fun speakAnimal(animalId: String, text: String, noteIndex: Int = 0) {
+        cancelPendingAudio()
+        when {
+            voiceMode == VoiceMode.OFF -> {
+                if (soundEffectsEnabled) {
+                    onPlayAnimalSound(animalId)
+                }
+            }
+            !soundEffectsEnabled -> {
+                speakNow(text)
+            }
+            !isTtsReady -> {
+                onPlayAnimalSound(animalId)
+            }
+            else -> {
+                val utteranceId = speakNow(text)
+                if (utteranceId == null) {
+                    onPlayAnimalSound(animalId)
+                    return
+                }
+                synchronized(animalLock) {
+                    pendingAnimalUtterance = utteranceId to animalId
+                    pendingAnimalSoundJob = scope.launch {
+                        delay(ANIMAL_SOUND_FALLBACK_MS)
+                        triggerPendingAnimalSound(utteranceId)
+                    }
+                }
+            }
+        }
     }
 
     fun playEffect(effect: SoundEffect) {
@@ -211,18 +310,49 @@ class StudioAudioEngine internal constructor(
         }
     }
 
-    private fun speakNow(text: String) {
-        val engine = tts ?: return
-        if (!isTtsReady || voiceMode == VoiceMode.OFF) return
+    private fun cancelPendingAnimalSound() {
+        synchronized(animalLock) {
+            pendingAnimalSoundJob?.cancel()
+            pendingAnimalSoundJob = null
+            pendingAnimalUtterance = null
+        }
+        onStopAnimalSound()
+    }
+
+    private fun cancelPendingAudio() {
+        pendingSpeechJob?.cancel()
+        pendingSpeechJob = null
+        cancelPendingAnimalSound()
+    }
+
+    private fun triggerPendingAnimalSound(utteranceId: String) {
+        val animalIdToPlay = synchronized(animalLock) {
+            val pending = pendingAnimalUtterance ?: return
+            if (pending.first != utteranceId) return
+            pendingAnimalUtterance = null
+            pendingAnimalSoundJob?.cancel()
+            pendingAnimalSoundJob = null
+            pending.second
+        }
+        if (soundEffectsEnabled) {
+            onPlayAnimalSound(animalIdToPlay)
+        }
+    }
+
+    private fun speakNow(text: String): String? {
+        val engine = tts ?: return null
+        if (!isTtsReady || voiceMode == VoiceMode.OFF) return null
         applySpeechTuning()
         val id = "ollie_utt_${utteranceCounter.incrementAndGet()}"
         engine.speak(text, id)
+        return id
     }
 
     fun release() {
-        pendingSpeechJob?.cancel()
+        cancelPendingAudio()
         scope.cancel()
         onReleaseSynth()
+        onReleaseAnimalSounds()
         tts?.shutdown()
         tts = null
     }
@@ -232,5 +362,6 @@ class StudioAudioEngine internal constructor(
         const val GENTLE_SPEECH_PITCH = 1.15f
         const val NORMAL_SPEECH_RATE = 1.05f
         const val NORMAL_SPEECH_PITCH = 0.96f
+        const val ANIMAL_SOUND_FALLBACK_MS = 2000L
     }
 }
