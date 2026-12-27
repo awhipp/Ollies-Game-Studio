@@ -1,6 +1,6 @@
 # Ollie's Game Studio
 
-An offline, ad-free, paywall-free Android tablet toybox built for toddlers. Ollie's Game Studio brings **24 gentle mini-games ("gamelets")** into one landscape-locked home screen, protected by a 3-second hold-to-lock / hold-to-unlock **Parent Lock**.
+An offline, ad-free, paywall-free Android tablet toybox I built for my toddler. Ollie's Game Studio brings **24 gentle mini-games ("gamelets")** into one landscape-locked home screen, protected by a 3-second hold-to-lock / hold-to-unlock **Parent Lock**.
 
 **[Download the latest APK →](https://github.com/awhipp/Ollies-Game-Studio/releases/latest)** · *Android 7.0+ (optimized for landscape tablets)* · *Zero ads, zero internet permission, zero accounts*
 
@@ -12,7 +12,7 @@ An offline, ad-free, paywall-free Android tablet toybox built for toddlers. Olli
 
 ## Why Ollie's Game Studio?
 
-Most toddler apps are noisy, packed with pop-ups, or locked behind subscriptions. Ollie's Game Studio is designed to hand over on a tablet with zero stress:
+I built Ollie's Game Studio because I wanted my toddler to have it — and to solve a headache I kept running into as a parent: constantly switching between separate apps and hunting down new ones just to get the simple activities I wanted, usually buried under noisy UIs, pop-ups, or subscriptions. Now all of those activities live together in one calm, predictable place you can hand over on a tablet with zero stress:
 
 - **100% offline & private** — No `INTERNET` or other sensitive Android permissions, no ads, no analytics, no accounts, and no in-app purchases. Favorites, recently played games, and sound settings stay on the tablet in local storage (`SharedPreferences`).
 - **Made for little hands** — Locked to landscape tablet orientation with oversized, high-contrast touch targets and chunky storybook outlines. Play is forgiving and endless — no timers, fail screens, or losing streaks.
