@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.example.audio.DrumInstrument
 import com.example.audio.SoundEffect
 import com.example.ui.theme.PaperWhite
 
@@ -17,6 +18,7 @@ interface GameletAudioCallbacks {
     fun playEffect(effect: SoundEffect)
     fun playNote(noteIndex: Int)
     fun speakAnimal(animalId: String, text: String)
+    fun playDrum(instrument: DrumInstrument)
 }
 
 /**

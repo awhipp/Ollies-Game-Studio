@@ -277,4 +277,15 @@
         <item quantity="one">Fed 1 snack</item>
         <item quantity="other">Fed %1$d snacks</item>
     </plurals>
+
+    <!-- Toybox Drum Band strings -->
+    <string name="gamelet_drums_title">Drum Band</string>
+    <string name="gamelet_drums_subtitle">Tap &amp; jam on colorful drums</string>
+    <string name="drums_boom_drum">Boom Drum</string>
+    <string name="drums_snare">Snare</string>
+    <string name="drums_cymbal">Cymbal</string>
+    <string name="drums_woodblock">Woodblock</string>
+    <string name="drums_tambourine">Tambourine</string>
+    <string name="drums_triangle">Triangle</string>
+    <string name="drums_pad_description">%1$s pad. Tap to play!</string>
 </resources>
