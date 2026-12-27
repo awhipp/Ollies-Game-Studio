@@ -88,7 +88,39 @@ class NewGameletsUiTest {
         left < other.right && right > other.left && top < other.bottom && bottom > other.top
 
     @Test
-    fun hub_scrollsToNewGamelets_andLockButtonNeverOverlapsNewGameletControls() {
+    fun hub_scrollsToShowAllThreeNewGamelets_andOpensUnlocked() {
+        val audioEngine = createTestAudioEngine()
+        val viewModel = StudioViewModel()
+
+        composeTestRule.setContent {
+            OlliesStudioTheme {
+                OlliesStudioApp(
+                    audioEngine = audioEngine,
+                    onLockedStateChanged = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+
+        // Default autoAdvance=true lets LazyVerticalGrid settle during performScrollToNode
+        listOf("countingjar", "blocks", "bubbles").forEach { id ->
+            composeTestRule.onNodeWithTag("gamelet_hub_grid")
+                .performScrollToNode(hasTestTag("gamelet_card_$id"))
+            composeTestRule.onNodeWithTag("gamelet_card_$id").assertIsDisplayed()
+        }
+
+        // Pause autoAdvance before entering Bubble Pop's continuous withFrameNanos loop
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.onNodeWithTag("gamelet_card_bubbles").performClick()
+        composeTestRule.mainClock.advanceTimeBy(500L)
+        assertEquals("bubbles", viewModel.uiState.value.activeGameletId)
+        assertFalse(viewModel.uiState.value.isLocked)
+
+        audioEngine.release()
+    }
+
+    @Test
+    fun newGamelets_lockedUnlockButtonNeverOverlapsPlayfieldOrControls() {
         val audioEngine = createTestAudioEngine()
         val viewModel = StudioViewModel()
 
@@ -104,22 +136,12 @@ class NewGameletsUiTest {
         }
         composeTestRule.mainClock.advanceTimeBy(300L)
 
-        // Scroll hub grid to verify all 3 new cards are registered and reachable
-        listOf("bubbles", "blocks", "countingjar").forEach { id ->
-            composeTestRule.onNodeWithTag("gamelet_hub_grid")
-                .performScrollToNode(hasTestTag("gamelet_card_$id"))
-            composeTestRule.onNodeWithTag("gamelet_card_$id").assertIsDisplayed()
+        // Bubble Pop clearance
+        composeTestRule.runOnIdle {
+            viewModel.openGamelet("bubbles")
+            viewModel.lockCurrentGamelet()
         }
-
-        // Open Bubble Pop unlocked, then verify lock button clearance
-        composeTestRule.onNodeWithTag("gamelet_hub_grid")
-            .performScrollToNode(hasTestTag("gamelet_card_bubbles"))
-        composeTestRule.onNodeWithTag("gamelet_card_bubbles").performClick()
         composeTestRule.mainClock.advanceTimeBy(500L)
-        assertFalse(viewModel.uiState.value.isLocked)
-
-        composeTestRule.runOnIdle { viewModel.lockCurrentGamelet() }
-        composeTestRule.mainClock.advanceTimeBy(400L)
         val bubblesUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
         val bubblesField = composeTestRule.onNodeWithTag("bubbles_playfield").getUnclippedBoundsInRoot()
         assertFalse("Unlock ($bubblesUnlock) must not overlap bubbles_playfield ($bubblesField)", bubblesUnlock.overlaps(bubblesField))
