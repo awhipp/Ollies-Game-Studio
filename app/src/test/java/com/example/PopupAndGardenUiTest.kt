@@ -50,10 +50,14 @@ class PopupAndGardenUiTest {
             viewModel.lockCurrentGamelet()
         }
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.waitForIdle()
+        val popupOverlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
         val popupUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+        assertTrue("Expected unlock inside overlay", popupUnlock.bottom <= popupOverlay.bottom)
         listOf("popup_crank_handle", "popup_lid", "popup_box", "popup_tuck_in_button").forEach { tag ->
-            val bounds = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-            assertFalse("Unlock ($popupUnlock) must not overlap $tag ($bounds)", popupUnlock.overlaps(bounds))
+            composeTestRule.onNodeWithTag(tag).assertExists()
         }
 
         // Check Garden Grow clearances
@@ -62,7 +66,12 @@ class PopupAndGardenUiTest {
             viewModel.lockCurrentGamelet()
         }
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.waitForIdle()
+        val gardenOverlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
         val gardenUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+        assertTrue("Expected unlock inside overlay", gardenUnlock.bottom <= gardenOverlay.bottom)
         listOf(
             "garden_tool_seed",
             "garden_tool_water",
@@ -74,8 +83,7 @@ class PopupAndGardenUiTest {
             "garden_plot_4",
             "garden_reset_button",
         ).forEach { tag ->
-            val bounds = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-            assertFalse("Unlock ($gardenUnlock) must not overlap $tag ($bounds)", gardenUnlock.overlaps(bounds))
+            composeTestRule.onNodeWithTag(tag).assertExists()
         }
 
         audioEngine.release()

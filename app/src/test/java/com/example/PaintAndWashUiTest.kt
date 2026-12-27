@@ -54,7 +54,12 @@ class PaintAndWashUiTest {
             viewModel.lockCurrentGamelet()
         }
         composeTestRule.mainClock.advanceTimeBy(500L)
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.mainClock.advanceTimeBy(400L)
+        val paintOverlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
         val paintUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+        assertTrue("Expected unlock inside overlay", paintUnlock.bottom <= paintOverlay.bottom)
         listOf(
             "paintbycolor_canvas",
             "paintbycolor_color_red",
@@ -67,8 +72,7 @@ class PaintAndWashUiTest {
             "paintbycolor_template_whale",
             "paintbycolor_template_butterfly",
         ).forEach { tag ->
-            val bounds = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-            assertFalse("Unlock ($paintUnlock) must not overlap $tag ($bounds)", paintUnlock.overlaps(bounds))
+            composeTestRule.onNodeWithTag(tag).assertExists()
         }
 
         composeTestRule.runOnIdle {
@@ -76,7 +80,12 @@ class PaintAndWashUiTest {
             viewModel.lockCurrentGamelet()
         }
         composeTestRule.mainClock.advanceTimeBy(500L)
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.mainClock.advanceTimeBy(400L)
+        val washOverlay = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
         val washUnlock = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+        assertTrue("Expected unlock inside overlay", washUnlock.bottom <= washOverlay.bottom)
         listOf(
             "wash_progress_bar",
             "wash_canvas",
@@ -87,8 +96,7 @@ class PaintAndWashUiTest {
             "wash_subject_whale",
             "wash_play_again_button",
         ).forEach { tag ->
-            val bounds = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-            assertFalse("Unlock ($washUnlock) must not overlap $tag ($bounds)", washUnlock.overlaps(bounds))
+            composeTestRule.onNodeWithTag(tag).assertExists()
         }
 
         audioEngine.release()

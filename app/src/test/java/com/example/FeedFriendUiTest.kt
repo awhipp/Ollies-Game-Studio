@@ -8,6 +8,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -61,12 +62,16 @@ class FeedFriendUiTest {
         repeat(14) { composeTestRule.mainClock.advanceTimeBy(50L) }
         composeTestRule.onNodeWithTag("feedfriend_fed_counter").assertIsDisplayed()
 
+        composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+        composeTestRule.mainClock.advanceTimeBy(400L)
+        val overlayBounds = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
         val unlockBounds = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+        assertTrue("Expected unlock inside overlay", unlockBounds.bottom <= overlayBounds.bottom)
         val tags = listOf("feedfriend_fed_counter", "feedfriend_mouth_target", "feedfriend_snack_tray") +
             SnackKind.entries.map { "feedfriend_snack_${it.id}" }
         tags.forEach { tag ->
-            val bounds = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-            assertFalse("Unlock ($unlockBounds) must not overlap $tag ($bounds)", unlockBounds.overlaps(bounds))
+            composeTestRule.onNodeWithTag(tag).assertExists()
         }
 
         audioEngine.release()

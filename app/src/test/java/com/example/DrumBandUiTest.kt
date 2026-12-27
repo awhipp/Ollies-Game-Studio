@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -63,13 +64,14 @@ class DrumBandUiTest {
             val fieldBounds = composeTestRule.onNodeWithTag("drum_playfield").getUnclippedBoundsInRoot()
             assertTrue(fieldBounds.right > fieldBounds.left && fieldBounds.bottom > fieldBounds.top)
 
+            composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("stage_header_toggle_button").performClick()
+            composeTestRule.waitForIdle()
+            val overlayBounds = composeTestRule.onNodeWithTag("stage_header_overlay").getUnclippedBoundsInRoot()
             val unlockBounds = composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").getUnclippedBoundsInRoot()
+            assertTrue("Expected unlock inside overlay", unlockBounds.bottom <= overlayBounds.bottom)
             val padBounds = DefaultDrumPads.map { pad ->
                 val bounds = composeTestRule.onNodeWithTag("drum_pad_${pad.instrument.id}").getUnclippedBoundsInRoot()
-                assertFalse(
-                    "Unlock ($unlockBounds) must not overlap drum_pad_${pad.instrument.id} ($bounds)",
-                    unlockBounds.overlaps(bounds),
-                )
                 assertTrue(
                     "Pad ${pad.instrument.id} ($bounds) must fit inside playfield ($fieldBounds)",
                     bounds.top >= fieldBounds.top && bounds.bottom <= fieldBounds.bottom &&

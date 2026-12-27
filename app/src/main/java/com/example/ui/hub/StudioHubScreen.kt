@@ -1,11 +1,16 @@
 package com.example.ui.hub
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -18,7 +23,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -43,6 +48,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.School
@@ -54,6 +61,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,12 +81,15 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -133,12 +144,6 @@ fun StudioHubScreen(
     onSelectFilter: (HubFilter) -> Unit = {},
     onToggleFavorite: (gameletId: String) -> Unit = {},
 ) {
-    val recentGamelets = remember(gamelets, recentIds) {
-        resolveRecentGamelets(gamelets, recentIds)
-    }
-    val sections = remember(gamelets) {
-        groupGameletsByCategory(gamelets)
-    }
     val filteredGamelets = remember(gamelets, selectedFilter, favoriteIds, recentIds) {
         filterHubGamelets(
             allGamelets = gamelets,
@@ -207,15 +212,14 @@ fun StudioHubScreen(
             latestOnSaveScroll(0, 0, null)
         }
     }
-    LaunchedEffect(recentGamelets.isNotEmpty()) {
-        if (
-            selectedFilter == HubFilter.All &&
-            recentGamelets.isNotEmpty() &&
-            initialScrollAnchorKey == null &&
-            gridState.firstVisibleItemIndex <= 1 &&
-            gridState.firstVisibleItemScrollOffset == 0
-        ) {
-            gridState.scrollToItem(0)
+
+    val isHeaderScrolledOff by remember {
+        derivedStateOf { gridState.firstVisibleItemIndex > 0 }
+    }
+    var isHeaderTrayOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(isHeaderScrolledOff) {
+        if (!isHeaderScrolledOff) {
+            isHeaderTrayOpen = false
         }
     }
 
@@ -247,71 +251,55 @@ fun StudioHubScreen(
             )
         }
 
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
-            StudioHubHeader(onOpenSettings = onOpenSettings)
-
-            HubFilterBar(
-                selectedFilter = selectedFilter,
-                onSelectFilter = onSelectFilter,
-            )
-
-            // Adaptive grid gives 4 roomy columns on 1280x800 and 3 spacious columns on 1024x600
+            // Fixed 3-column grid keeps big toddler-friendly tiles on 1024x600 and 1280x800
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 260.dp),
+                columns = GridCells.Fixed(3),
                 state = gridState,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
+                    .fillMaxSize()
                     .testTag("gamelet_hub_grid"),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(top = 2.dp, bottom = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 20.dp),
             ) {
-                when (selectedFilter) {
-                    HubFilter.All -> {
-                        if (recentGamelets.isNotEmpty()) {
-                            item(
-                                key = "hub_recent_strip_section",
-                                span = { GridItemSpan(maxLineSpan) },
-                            ) {
-                                RecentGameletsStrip(
-                                    recentGamelets = recentGamelets,
-                                    onOpenGamelet = openGameletWithScroll,
-                                )
-                            }
-                        }
+                item(
+                    key = HUB_HEADER_ITEM_KEY,
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("hub_header_and_filters")
+                            .then(
+                                if (isHeaderTrayOpen) Modifier.clearAndSetSemantics {} else Modifier,
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        StudioHubHeader(onOpenSettings = onOpenSettings)
+                        HubFilterBar(
+                            selectedFilter = selectedFilter,
+                            onSelectFilter = onSelectFilter,
+                        )
+                    }
+                }
 
-                        sections.forEach { section ->
-                            item(
-                                key = "section_${section.category.id}",
-                                span = { GridItemSpan(maxLineSpan) },
-                            ) {
-                                HubSectionHeader(
-                                    icon = categoryIcon(section.category),
-                                    title = stringResource(section.category.labelRes),
-                                    accentColor = section.category.accentColor,
-                                    contentColor = section.category.contentColor,
-                                    softTintColor = section.category.softTintColor,
-                                    testTag = "hub_section_${section.category.id}",
-                                )
-                            }
-                            items(
-                                items = section.gamelets,
-                                key = { it.id },
-                            ) { gamelet ->
-                                GameletHubCard(
-                                    gamelet = gamelet,
-                                    isFavorite = gamelet.id in favoriteIds,
-                                    onOpen = { openGameletWithScroll(gamelet.id) },
-                                    onToggleFavorite = { onToggleFavorite(gamelet.id) },
-                                )
-                            }
+                when (selectedFilter) {
+                    HubFilter.All, is HubFilter.Category -> {
+                        items(
+                            items = filteredGamelets,
+                            key = { it.id },
+                        ) { gamelet ->
+                            GameletHubCard(
+                                gamelet = gamelet,
+                                isFavorite = gamelet.id in favoriteIds,
+                                onOpen = { openGameletWithScroll(gamelet.id) },
+                                onToggleFavorite = { onToggleFavorite(gamelet.id) },
+                            )
                         }
                     }
 
@@ -374,20 +362,61 @@ fun StudioHubScreen(
                             }
                         }
                     }
+                }
+            }
 
-                    is HubFilter.Category -> {
-                        items(
-                            items = filteredGamelets,
-                            key = { it.id },
-                        ) { gamelet ->
-                            GameletHubCard(
-                                gamelet = gamelet,
-                                isFavorite = gamelet.id in favoriteIds,
-                                onOpen = { openGameletWithScroll(gamelet.id) },
-                                onToggleFavorite = { onToggleFavorite(gamelet.id) },
-                            )
+            // Floating header & filter tray overlay once the user scrolls past item 0
+            if (isHeaderScrolledOff) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AnimatedVisibility(
+                        visible = isHeaderTrayOpen,
+                        enter = slideInVertically { -it } + fadeIn(),
+                        exit = slideOutVertically { -it } + fadeOut(),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
+                            color = CreamBackground.copy(alpha = 0.97f),
+                            border = BorderStroke(2.dp, SoftBorder),
+                            shadowElevation = 8.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("hub_header_tray")
+                                .pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Main)
+                                            event.changes.forEach { it.consume() }
+                                        }
+                                    }
+                                },
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                StudioHubHeader(onOpenSettings = onOpenSettings)
+                                HubFilterBar(
+                                    selectedFilter = selectedFilter,
+                                    onSelectFilter = { filter ->
+                                        isHeaderTrayOpen = false
+                                        onSelectFilter(filter)
+                                    },
+                                )
+                            }
                         }
                     }
+
+                    HubTrayToggleTab(
+                        isOpen = isHeaderTrayOpen,
+                        onToggle = { isHeaderTrayOpen = !isHeaderTrayOpen },
+                    )
                 }
             }
         }
@@ -611,126 +640,45 @@ private fun HubFilterChip(
 }
 
 @Composable
-private fun HubSectionHeader(
-    icon: ImageVector,
-    title: String,
-    accentColor: Color,
-    contentColor: Color,
-    softTintColor: Color,
-    testTag: String,
+private fun HubTrayToggleTab(
+    isOpen: Boolean,
+    onToggle: () -> Unit,
 ) {
-    Row(
+    val description = stringResource(if (isOpen) R.string.hub_menu_hide else R.string.hub_menu_show)
+    Box(
+        contentAlignment = Alignment.TopCenter,
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 2.dp)
-            .testTag(testTag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .widthIn(min = 96.dp)
+            .heightIn(min = 48.dp)
+            .testTag("hub_header_tray_toggle")
+            .semantics {
+                contentDescription = description
+                selected = isOpen
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClickLabel = description,
+                onClick = onToggle,
+            ),
     ) {
         Surface(
-            shape = CircleShape,
-            color = accentColor,
-            border = BorderStroke(2.dp, InkNavy),
-            modifier = Modifier.size(34.dp),
+            shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+            color = if (isOpen) CreamBackground else CreamBackground.copy(alpha = 0.92f),
+            border = BorderStroke(2.dp, if (isOpen) InkNavy.copy(alpha = 0.45f) else SoftBorder),
+            shadowElevation = 4.dp,
+            modifier = Modifier
+                .width(80.dp)
+                .height(28.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = icon,
+                    imageVector = if (isOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(19.dp),
+                    tint = if (isOpen) InkNavy else InkNavyMuted,
+                    modifier = Modifier.size(22.dp),
                 )
-            }
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = InkNavy,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(softTintColor),
-        )
-    }
-}
-
-@Composable
-private fun RecentGameletsStrip(
-    recentGamelets: List<GameletDefinition>,
-    onOpenGamelet: (gameletId: String) -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        HubSectionHeader(
-            icon = Icons.Rounded.History,
-            title = stringResource(R.string.hub_section_recent),
-            accentColor = ToyTangerine,
-            contentColor = PaperWhite,
-            softTintColor = ToyCoralSoft,
-            testTag = "hub_section_recent",
-        )
-        LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("hub_recent_strip"),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(
-                items = recentGamelets,
-                key = { "recent_${it.id}" },
-            ) { gamelet ->
-                ToyBlockCard(
-                    backgroundColor = gamelet.primaryColor,
-                    shadowColor = gamelet.shadowColor,
-                    onClick = { onOpenGamelet(gamelet.id) },
-                    cornerRadius = 22.dp,
-                    depth = 5.dp,
-                    testTag = "hub_recent_card_${gamelet.id}",
-                    modifier = Modifier
-                        .width(214.dp)
-                        .height(74.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = PaperWhite.copy(alpha = 0.96f),
-                            border = BorderStroke(2.dp, Color.White),
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(4.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                gamelet.badgeContent(Modifier.fillMaxSize())
-                            }
-                        }
-                        Text(
-                            text = stringResource(gamelet.titleRes),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = gamelet.contentColor,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
             }
         }
     }
@@ -805,66 +753,51 @@ private fun GameletHubCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(158.dp),
+            .height(204.dp),
     ) {
         ToyBlockCard(
             backgroundColor = gamelet.primaryColor,
             shadowColor = gamelet.shadowColor,
             onClick = onOpen,
-            cornerRadius = 26.dp,
+            cornerRadius = 28.dp,
             depth = 7.dp,
             testTag = "gamelet_card_${gamelet.id}",
             modifier = Modifier.fillMaxSize(),
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             ) {
-                // Illustrated emblem container
+                // Large centered visual-first emblem for instant toddler recognition
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = PaperWhite.copy(alpha = 0.94f),
+                    shape = RoundedCornerShape(24.dp),
+                    color = PaperWhite.copy(alpha = 0.96f),
                     border = BorderStroke(2.5.dp, Color.White),
-                    modifier = Modifier.size(80.dp),
+                    modifier = Modifier.size(122.dp),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(6.dp),
+                            .padding(8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         gamelet.badgeContent(Modifier.fillMaxSize())
                     }
                 }
 
-                // Title clears the 48dp top-end star touch target with 6dp spare margin
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = gameletTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = gamelet.contentColor,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(end = 42.dp),
-                    )
-                    Text(
-                        text = stringResource(gamelet.subtitleRes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = gamelet.contentColor,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
+                Text(
+                    text = gameletTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = gamelet.contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 

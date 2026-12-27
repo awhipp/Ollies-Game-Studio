@@ -317,4 +317,8 @@
     <string name="hub_empty_recent_hint">Pick any game to start playing.</string>
     <string name="hub_favorite_add_description">Add %1$s to favorites</string>
     <string name="hub_favorite_remove_description">Remove %1$s from favorites</string>
+    <string name="hub_menu_show">Show menu</string>
+    <string name="hub_menu_hide">Hide menu</string>
+    <string name="stage_header_show">Show controls</string>
+    <string name="stage_header_hide">Hide controls</string>
 </resources>
