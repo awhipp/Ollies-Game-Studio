@@ -15,7 +15,8 @@ Keep these non-negotiable guardrails intact for every change:
 
 ### Audio Restraint & TTS Policy
 
-- **Reserve TTS for educational vocabulary & counting**: Use speech for learning-pack labels (Animals, Colors, Shapes), animal names in Peek-a-Boo, spoken numbers during counting (Bubble Pop, Counting Jar), coloring crayon colors and picture templates, and parent-only Settings voice previews (`Gentle` vs `Normal`).
+- **Keep TTS to a minimum (default to zero speech)**: Only add TTS where spoken words clearly make learning sense (educational vocabulary or counting). For sensory, rhythm, physics, and tactile gamelets — and for repeated placement/fill actions — default to synthesized sound effects, musical notes, or animal sounds instead of speech.
+- **Reserve TTS for educational vocabulary & counting**: Use speech for learning-pack labels (Animals, Colors, Shapes), animal names in Peek-a-Boo, spoken numbers during counting-focused play (Bubble Pop, Counting Jar), color/template selection in art pickers (speak on palette pick, not on every stroke, fill, or peg tap), and parent-only Settings voice previews (`Gentle` vs `Normal`).
 - **No action or navigation chatter**: Do **not** announce gamelet titles on open, lock/unlock transitions, or action buttons/events (`Dump!`, `Crash!`, `Hide Again!`, `Clear`, `Eraser`, `So tall!`, `Big pop!`, `Blank`). Use distinct synthesized sound effects (`playEffect` / `playNote`) instead.
 - **Keep spoken labels bare and crisp**: Say `"Cow"` + moo, not `"Peek-a-boo! Cow!"`. Say `"Ten"`, not `"Ten! Yay!"`.
 - **No silent number wraparound**: Never fall back to `"One"` for counts outside `1..10`; use `formatCountForSpeech(resources, count)` from `NumberWordRes.kt` so endless counting speaks `"11"`, `"12"`, etc. cleanly.
