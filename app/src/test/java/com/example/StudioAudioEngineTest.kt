@@ -15,10 +15,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+import java.util.Locale
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class StudioAudioEngineTest {
 
-    private class FakeTtsBackend : TtsBackend {
+    private class FakeTtsBackend(
+        var locale: Locale = Locale.US,
+    ) : TtsBackend {
         val events = mutableListOf<String>()
         var lastRate: Float? = null
         var lastPitch: Float? = null
@@ -31,6 +35,8 @@ class StudioAudioEngineTest {
         override fun configureDefaults() {
             events += "configure"
         }
+
+        override fun activeLocale(): Locale = locale
 
         override fun setSpeechRate(speechRate: Float) {
             lastRate = speechRate
@@ -94,36 +100,53 @@ class StudioAudioEngineTest {
     }
 
     @Test
-    fun speakPrompt_appliesDistinctGentleAndNormalTuningBeforeEverySpeak() = runTest {
+    fun speakPrompt_appliesNaturalDefaultRateAndPitchBeforeEverySpeak() = runTest {
         val backend = FakeTtsBackend()
         val engine = createEngine(backend)
 
-        assertTrue(StudioAudioEngine.NORMAL_SPEECH_RATE - StudioAudioEngine.GENTLE_SPEECH_RATE >= 0.25f)
-        assertTrue(StudioAudioEngine.GENTLE_SPEECH_PITCH - StudioAudioEngine.NORMAL_SPEECH_PITCH >= 0.15f)
+        assertEquals(1.0f, StudioAudioEngine.DEFAULT_SPEECH_RATE, 0.0f)
+        assertEquals(1.0f, StudioAudioEngine.DEFAULT_SPEECH_PITCH, 0.0f)
 
         backend.events.clear()
         engine.speakPrompt("Red")
         assertEquals(
             listOf(
-                "rate:${StudioAudioEngine.GENTLE_SPEECH_RATE}",
-                "pitch:${StudioAudioEngine.GENTLE_SPEECH_PITCH}",
+                "rate:${StudioAudioEngine.DEFAULT_SPEECH_RATE}",
+                "pitch:${StudioAudioEngine.DEFAULT_SPEECH_PITCH}",
                 "speak:Red",
             ),
             backend.events,
         )
 
         backend.events.clear()
-        engine.voiceMode = VoiceMode.NORMAL
-        backend.events.clear()
         engine.speakPrompt("Dog")
         assertEquals(
             listOf(
-                "rate:${StudioAudioEngine.NORMAL_SPEECH_RATE}",
-                "pitch:${StudioAudioEngine.NORMAL_SPEECH_PITCH}",
+                "rate:${StudioAudioEngine.DEFAULT_SPEECH_RATE}",
+                "pitch:${StudioAudioEngine.DEFAULT_SPEECH_PITCH}",
                 "speak:Dog",
             ),
             backend.events,
         )
+        engine.release()
+    }
+
+    @Test
+    fun speakMethods_applyPronunciationOverridesOnlyForEnglishLocales() = runTest {
+        val backend = FakeTtsBackend(locale = Locale.US)
+        val engine = createEngine(backend)
+
+        engine.speakPrompt("Dino")
+        engine.speakItem("Dino", noteIndex = 0)
+        advanceTimeBy(200L)
+        runCurrent()
+        engine.speakAnimal(animalId = "dino", text = "Dino")
+        assertEquals(listOf("Dyno", "Dyno", "Dyno"), backend.spoken)
+
+        backend.spoken.clear()
+        backend.locale = Locale.FRENCH
+        engine.speakPrompt("Dino")
+        assertEquals(listOf("Dino"), backend.spoken)
         engine.release()
     }
 
@@ -152,9 +175,9 @@ class StudioAudioEngineTest {
         assertEquals(listOf(2, 5), notes)
 
         // Turning voice back on resumes speech
-        engine.voiceMode = VoiceMode.GENTLE
-        engine.speakPrompt("Gentle Voice")
-        assertEquals(listOf("Gentle Voice"), backend.spoken)
+        engine.voiceMode = VoiceMode.ON
+        engine.speakPrompt("Voice On")
+        assertEquals(listOf("Voice On"), backend.spoken)
         engine.release()
     }
 
@@ -260,7 +283,7 @@ class StudioAudioEngineTest {
         assertEquals(listOf("frog"), animals)
 
         // Voice ON + Sounds OFF -> speech only
-        engine.voiceMode = VoiceMode.NORMAL
+        engine.voiceMode = VoiceMode.ON
         engine.speakAnimal(animalId = "monkey", text = "Monkey")
         advanceTimeBy(StudioAudioEngine.ANIMAL_SOUND_FALLBACK_MS + 200L)
         runCurrent()

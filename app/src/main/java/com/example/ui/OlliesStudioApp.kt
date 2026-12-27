@@ -183,14 +183,10 @@ fun OlliesStudioApp(
                 val nextMode = uiState.voiceMode.next()
                 viewModel.cycleVoiceMode()
                 audioEngine.voiceMode = nextMode
-                when (nextMode) {
-                    VoiceMode.GENTLE -> audioEngine.speakPrompt(
-                        resources.getString(R.string.action_speech_gentle),
+                if (nextMode == VoiceMode.ON) {
+                    audioEngine.speakPrompt(
+                        resources.getString(R.string.action_speech_on),
                     )
-                    VoiceMode.NORMAL -> audioEngine.speakPrompt(
-                        resources.getString(R.string.action_speech_normal),
-                    )
-                    VoiceMode.OFF -> Unit
                 }
             },
             onCheckForUpdates = {

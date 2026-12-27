@@ -59,13 +59,16 @@ class StudioUiQoLTest {
         composeTestRule.onNodeWithTag("settings_version_text").assertIsDisplayed()
         composeTestRule.onNodeWithTag("settings_check_updates_button").assertIsDisplayed()
 
-        composeTestRule.onNodeWithText("Gentle Voice").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("settings_toggle_voice_mode_button").performClick()
-        composeTestRule.onNodeWithText("Normal Voice").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Voice On").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "For a clearer voice, download an offline US English voice in Android Settings > Accessibility > Text-to-speech output.",
+        ).assertIsDisplayed()
         composeTestRule.onNodeWithTag("settings_toggle_voice_mode_button").performClick()
         composeTestRule.onNodeWithText("Voice Off").assertIsDisplayed()
+        assertTrue("Expected zero speech when toggling voice off, got: ${backend.spoken}", backend.spoken.isEmpty())
         composeTestRule.onNodeWithTag("settings_toggle_voice_mode_button").performClick()
-        composeTestRule.onNodeWithText("Gentle Voice").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Voice On").assertIsDisplayed()
+        assertEquals(listOf("Voice On"), backend.spoken)
 
         composeTestRule.onNodeWithTag("settings_close_button").performClick()
         composeTestRule.onNodeWithTag("studio_settings_dialog").assertDoesNotExist()
