@@ -57,7 +57,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -106,6 +108,7 @@ import com.example.ui.theme.ToySunSoft
 import com.example.ui.theme.ToyTangerine
 import com.example.ui.theme.ToyTangerineDeep
 import com.example.ui.theme.WarmSandSurface
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
@@ -123,10 +126,13 @@ fun StudioHubScreen(
     selectedFilter: HubFilter = HubFilter.All,
     favoriteIds: Set<String> = emptySet(),
     recentIds: List<String> = emptyList(),
+    initialScrollIndex: Int = 0,
+    initialScrollOffset: Int = 0,
+    initialScrollAnchorKey: String? = null,
+    onSaveScrollPosition: (index: Int, offset: Int, anchorKey: String?) -> Unit = { _, _, _ -> },
     onSelectFilter: (HubFilter) -> Unit = {},
     onToggleFavorite: (gameletId: String) -> Unit = {},
 ) {
-    val gridState = rememberLazyGridState()
     val recentGamelets = remember(gamelets, recentIds) {
         resolveRecentGamelets(gamelets, recentIds)
     }
@@ -141,14 +147,71 @@ fun StudioHubScreen(
             recentIds = recentIds,
         )
     }
+    val resolvedInitialIndex = remember {
+        resolveHubScrollIndex(
+            gamelets = gamelets,
+            filter = selectedFilter,
+            favoriteIds = favoriteIds,
+            recentIds = recentIds,
+            anchorKey = initialScrollAnchorKey,
+            fallbackIndex = initialScrollIndex,
+        )
+    }
+    val gridState = rememberLazyGridState(
+        initialFirstVisibleItemIndex = resolvedInitialIndex,
+        initialFirstVisibleItemScrollOffset = if (resolvedInitialIndex == 0 && initialScrollAnchorKey == null) {
+            0
+        } else {
+            initialScrollOffset
+        },
+    )
+    val latestOnSaveScroll by rememberUpdatedState(onSaveScrollPosition)
+    val openGameletWithScroll: (String) -> Unit = { gameletId ->
+        val index = gridState.firstVisibleItemIndex
+        val offset = gridState.firstVisibleItemScrollOffset
+        val anchorKey = if (index == 0 && offset == 0) {
+            null
+        } else {
+            gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String
+                ?: initialScrollAnchorKey
+        }
+        latestOnSaveScroll(index, offset, anchorKey)
+        onOpenGamelet(gameletId)
+    }
 
+    LaunchedEffect(gridState) {
+        snapshotFlow {
+            val visible = gridState.layoutInfo.visibleItemsInfo
+            if (visible.isEmpty()) {
+                null
+            } else {
+                val index = gridState.firstVisibleItemIndex
+                val offset = gridState.firstVisibleItemScrollOffset
+                val key = if (index == 0 && offset == 0) null else visible.first().key as? String
+                Triple(index, offset, key)
+            }
+        }
+            .distinctUntilChanged()
+            .collect { snapshot ->
+                if (snapshot != null) {
+                    latestOnSaveScroll(snapshot.first, snapshot.second, snapshot.third)
+                }
+            }
+    }
+
+    var lastHandledFilter by remember { mutableStateOf(selectedFilter) }
     LaunchedEffect(selectedFilter) {
-        gridState.scrollToItem(0)
+        if (selectedFilter != lastHandledFilter) {
+            lastHandledFilter = selectedFilter
+            gridState.scrollToItem(0)
+            latestOnSaveScroll(0, 0, null)
+        }
     }
     LaunchedEffect(recentGamelets.isNotEmpty()) {
         if (
             selectedFilter == HubFilter.All &&
             recentGamelets.isNotEmpty() &&
+            initialScrollAnchorKey == null &&
             gridState.firstVisibleItemIndex <= 1 &&
             gridState.firstVisibleItemScrollOffset == 0
         ) {
@@ -219,7 +282,7 @@ fun StudioHubScreen(
                             ) {
                                 RecentGameletsStrip(
                                     recentGamelets = recentGamelets,
-                                    onOpenGamelet = onOpenGamelet,
+                                    onOpenGamelet = openGameletWithScroll,
                                 )
                             }
                         }
@@ -245,7 +308,7 @@ fun StudioHubScreen(
                                 GameletHubCard(
                                     gamelet = gamelet,
                                     isFavorite = gamelet.id in favoriteIds,
-                                    onOpen = { onOpenGamelet(gamelet.id) },
+                                    onOpen = { openGameletWithScroll(gamelet.id) },
                                     onToggleFavorite = { onToggleFavorite(gamelet.id) },
                                 )
                             }
@@ -275,7 +338,7 @@ fun StudioHubScreen(
                                 GameletHubCard(
                                     gamelet = gamelet,
                                     isFavorite = gamelet.id in favoriteIds,
-                                    onOpen = { onOpenGamelet(gamelet.id) },
+                                    onOpen = { openGameletWithScroll(gamelet.id) },
                                     onToggleFavorite = { onToggleFavorite(gamelet.id) },
                                 )
                             }
@@ -305,7 +368,7 @@ fun StudioHubScreen(
                                 GameletHubCard(
                                     gamelet = gamelet,
                                     isFavorite = gamelet.id in favoriteIds,
-                                    onOpen = { onOpenGamelet(gamelet.id) },
+                                    onOpen = { openGameletWithScroll(gamelet.id) },
                                     onToggleFavorite = { onToggleFavorite(gamelet.id) },
                                 )
                             }
@@ -320,7 +383,7 @@ fun StudioHubScreen(
                             GameletHubCard(
                                 gamelet = gamelet,
                                 isFavorite = gamelet.id in favoriteIds,
-                                onOpen = { onOpenGamelet(gamelet.id) },
+                                onOpen = { openGameletWithScroll(gamelet.id) },
                                 onToggleFavorite = { onToggleFavorite(gamelet.id) },
                             )
                         }

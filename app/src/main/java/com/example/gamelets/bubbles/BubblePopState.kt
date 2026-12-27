@@ -6,8 +6,8 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
-const val MAX_ACTIVE_BUBBLES: Int = 12
-const val BUBBLE_SPAWN_INTERVAL_SEC: Float = 1.05f
+const val MAX_ACTIVE_BUBBLES: Int = 16
+const val BUBBLE_SPAWN_INTERVAL_SEC: Float = 0.50f
 const val GIANT_SPAWN_INTERVAL: Int = 6
 const val GIANT_BUBBLE_TAPS_REQUIRED: Int = 3
 const val BUBBLE_HIT_RADIUS_MULTIPLIER: Float = 1.25f
@@ -164,7 +164,7 @@ fun stepBubbleSimulation(
                 bubbles = bubbles + createNormalBubble(
                     id = nextId++,
                     baseX = baseX,
-                    y = 1.16f,
+                    y = 1.10f,
                     color = color,
                     random = random,
                 )
@@ -340,7 +340,7 @@ private fun createGiantBubble(
     id = id,
     kind = BubbleKind.GIANT,
     baseX = randomFloat(random, 0.24f, 0.76f),
-    y = 1.22f,
+    y = 1.16f,
     radiusFrac = 0.165f,
     speedY = 0.050f,
     swayAmplitude = 0.025f,

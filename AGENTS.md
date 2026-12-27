@@ -24,7 +24,7 @@ Keep these non-negotiable guardrails intact for every change:
 ### Toddler Gamelet Feel & Physics
 
 - **High visual prominence**: Foreground interactive targets (bubbles, blocks, jar items) must use saturated fills, crisp `InkNavy` outlines, and strong contrast against backdrop gradients — avoid faint, translucent shapes on pale cream backgrounds.
-- **Endless & forgiving play by default**: Prefer endless, zero-penalty loops (e.g., Bubble Pop counts endlessly past 10). Only enforce a fixed cap when pedagogically core (e.g., the 10-item 2×5 ten-frame in Counting Jar) and document it clearly.
+- **Endless & forgiving play by default**: Prefer endless, zero-penalty loops (e.g., Bubble Pop and Counting Jar both count endlessly past 10). Only enforce a fixed cap when pedagogically core and document it clearly.
 - **Real pure-Kotlin physics over scripted tweens**: For stacking, dropping, tumbling, and container gamelets, write compact, deterministic pure-Kotlin fixed-timestep physics (`1/120s` substeps, zero external physics dependencies, zero timer/fail pressure for toddlers) so toys balance, tilt, jostle, and pour naturally.
 - **Per-entity state for customizable toys**: When a gamelet offers item/style pickers (like Counting Jar's Stars / Marbles / Ducks), store the style on each spawned entity so toddlers can **mix and match** freely without retroactively transforming already-placed items.
 - **Touch & Canvas hygiene**: Never key `pointerInput` on mutable tool state (e.g., active color/brush width) — read latest values with `rememberUpdatedState` at gesture start so multi-touch taps never discard live strokes. Avoid per-drag `O(n²)` `toList()` copies and scale brush strokes with `dp`, not raw `px`.

@@ -240,4 +240,53 @@ class StudioHubOrganizationUiTest {
         assertEquals(setOf("coloring", "drums"), reloaded.uiState.value.favoriteGameletIds)
         assertEquals(listOf("drums", "coloring"), reloaded.uiState.value.recentGameletIds)
     }
+
+    @Test
+    fun hub_preservesScrollPositionOnBackAndResetsOnFilterChange() {
+        val audioEngine = createTestAudioEngine()
+        val viewModel = StudioViewModel()
+        try {
+            composeTestRule.setContent {
+                OlliesStudioTheme {
+                    OlliesStudioApp(
+                        audioEngine = audioEngine,
+                        onLockedStateChanged = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+
+            // Pause autoAdvance because Feed the Friend and Mini Town run continuous frame tickers
+            composeTestRule.mainClock.autoAdvance = false
+            // First launch from far down the grid (0 -> 1 Recently Played strip appears on return)
+            composeTestRule.onNodeWithTag("gamelet_hub_grid").performScrollToKey("feedfriend")
+            composeTestRule.mainClock.advanceTimeBy(120L)
+            composeTestRule.onNodeWithTag("gamelet_card_feedfriend").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("gamelet_card_feedfriend").performClick()
+            composeTestRule.mainClock.advanceTimeBy(500L)
+            assertEquals("feedfriend", viewModel.uiState.value.activeGameletId)
+
+            // Return via Studio Back button -> scrolled spot should remain visible
+            composeTestRule.onNodeWithTag("stage_back_to_studio_button").performClick()
+            composeTestRule.mainClock.advanceTimeBy(500L)
+            composeTestRule.onNodeWithTag("gamelet_card_feedfriend").assertIsDisplayed()
+
+            // Re-open another lower card and return -> still stays scrolled down
+            composeTestRule.onNodeWithTag("gamelet_card_minitown").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("gamelet_card_minitown").performClick()
+            composeTestRule.mainClock.advanceTimeBy(500L)
+            composeTestRule.onNodeWithTag("stage_back_to_studio_button").performClick()
+            composeTestRule.mainClock.advanceTimeBy(500L)
+            composeTestRule.onNodeWithTag("gamelet_card_minitown").assertIsDisplayed()
+
+            // Switching filters resets scroll back to top
+            composeTestRule.onNodeWithTag("hub_filter_category_art").performClick()
+            composeTestRule.mainClock.advanceTimeBy(160L)
+            composeTestRule.onNodeWithTag("hub_filter_all").performClick()
+            composeTestRule.mainClock.advanceTimeBy(160L)
+            composeTestRule.onNodeWithTag("hub_recent_strip").assertIsDisplayed()
+        } finally {
+            audioEngine.release()
+        }
+    }
 }

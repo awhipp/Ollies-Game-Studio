@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -75,16 +74,14 @@ import kotlinx.coroutines.launch
 
 /**
  * Offline, tap-only mix-and-match dress-up gamelet. Cycling categories swaps
- * hats, eyes/glasses, noses, expressions, and accessories with a bouncy giggle,
- * playful POP effect, and bare spoken label (silent on NONE, Surprise!, Reset,
- * and tickles).
+ * hats, eyes/glasses, noses, expressions, and accessories with a bouncy giggle
+ * and playful POP effect (strictly SFX-only with zero TTS chatter).
  */
 @Composable
 fun SillyFaceGameletScreen(
     audio: GameletAudioCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    val resources = LocalResources.current
     val haptics = LocalHapticFeedback.current
     var state by remember { mutableStateOf(createInitialSillyFaceState()) }
 
@@ -153,23 +150,9 @@ fun SillyFaceGameletScreen(
     }
 
     fun handleCategoryTap(category: SillyFaceCategory) {
-        val next = cycleCategory(state, category)
-        state = next
+        state = cycleCategory(state, category)
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         audio.playEffect(SoundEffect.POP)
-
-        val spokenRes: Int? = when (category) {
-            SillyFaceCategory.HAT -> if (next.hat == FaceHat.NONE) null else hatLabelRes(next.hat)
-            SillyFaceCategory.EYES -> eyesLabelRes(next.eyes)
-            SillyFaceCategory.NOSE -> noseLabelRes(next.nose)
-            SillyFaceCategory.MOUTH -> mouthLabelRes(next.mouth)
-            SillyFaceCategory.ACCESSORY -> {
-                if (next.accessory == FaceAccessory.NONE) null else accessoryLabelRes(next.accessory)
-            }
-        }
-        spokenRes?.let { resId ->
-            audio.speakPrompt(resources.getString(resId))
-        }
     }
 
     val characterDescription = stringResource(R.string.sillyface_character_description)

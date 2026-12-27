@@ -76,7 +76,7 @@ class SillyFaceUiTest {
     }
 
     @Test
-    fun sillyFace_categoryCyclesSpeakBareLabels_andNoneSurpriseResetTickleAreSfxOnly() {
+    fun sillyFace_allCategoryCyclesAndActionsAreSfxOnlyWithZeroTts() {
         val fakeAudio = RecordingAudioCallbacks()
         composeTestRule.setContent {
             OlliesStudioTheme {
@@ -95,7 +95,7 @@ class SillyFaceUiTest {
             ),
         )
 
-        // Hat full cycle: PARTY_HAT -> Crown -> Sun hat -> Beanie -> NONE (silent) -> Party hat
+        // Hat full cycle: PARTY_HAT -> Crown -> Sun hat -> Beanie -> NONE -> Party hat (all SFX-only)
         val hatButton = composeTestRule.onNodeWithTag("sillyface_category_hat")
         hatButton.performClick()
         composeTestRule.onNodeWithText("Crown").assertIsDisplayed()
@@ -104,36 +104,30 @@ class SillyFaceUiTest {
         hatButton.performClick()
         composeTestRule.onNodeWithText("Beanie").assertIsDisplayed()
         composeTestRule.onAllNodesWithText("None").assertCountEquals(1)
-        hatButton.performClick() // NONE -> silent
+        hatButton.performClick()
         composeTestRule.onAllNodesWithText("None").assertCountEquals(2)
-        hatButton.performClick() // Wrap to Party hat
+        hatButton.performClick()
         composeTestRule.onNodeWithText("Party hat").assertIsDisplayed()
         composeTestRule.onAllNodesWithText("None").assertCountEquals(1)
 
-        assertEquals(listOf("Crown", "Sun hat", "Beanie", "Party hat"), fakeAudio.spokenPrompts)
+        assertTrue(fakeAudio.spokenPrompts.isEmpty())
         assertEquals(List(5) { SoundEffect.POP }, fakeAudio.effects)
 
-        // Accessory full cycle verifies FaceAccessory.NONE is also silent
+        // Accessory full cycle is SFX-only
         val accButton = composeTestRule.onNodeWithTag("sillyface_category_accessory")
-        val spokenBeforeAcc = fakeAudio.spokenPrompts.size
         repeat(FaceAccessory.entries.size) {
             accButton.performClick()
         }
-        assertEquals(
-            listOf("Bowtie", "Flower", "Curly hair"),
-            fakeAudio.spokenPrompts.subList(spokenBeforeAcc, fakeAudio.spokenPrompts.size),
-        )
         assertEquals(List(9) { SoundEffect.POP }, fakeAudio.effects)
 
-        // Eyes, Nose, Mouth single step checks bare spoken labels
+        // Eyes, Nose, Mouth single step checks are SFX-only
         composeTestRule.onNodeWithTag("sillyface_category_eyes").performClick()
-        assertEquals("Star glasses", fakeAudio.spokenPrompts.last())
+        composeTestRule.onNodeWithText("Star glasses").assertIsDisplayed()
         composeTestRule.onNodeWithTag("sillyface_category_nose").performClick()
-        assertEquals("Red nose", fakeAudio.spokenPrompts.last())
+        composeTestRule.onNodeWithText("Red nose").assertIsDisplayed()
         composeTestRule.onNodeWithTag("sillyface_category_mouth").performClick()
-        assertEquals("Surprised", fakeAudio.spokenPrompts.last())
+        composeTestRule.onNodeWithText("Surprised").assertIsDisplayed()
 
-        val spokenBeforeActions = fakeAudio.spokenPrompts.size
         val effectsBeforeActions = fakeAudio.effects.size
 
         // Surprise!, Reset, and character tickle are strictly SFX-only
@@ -145,7 +139,7 @@ class SillyFaceUiTest {
             listOf(SoundEffect.SPARKLE, SoundEffect.UNDO, SoundEffect.BOING),
             fakeAudio.effects.subList(effectsBeforeActions, fakeAudio.effects.size),
         )
-        assertEquals(spokenBeforeActions, fakeAudio.spokenPrompts.size)
+        assertTrue(fakeAudio.spokenPrompts.isEmpty())
         assertTrue(fakeAudio.spokenItems.isEmpty())
         assertTrue(fakeAudio.spokenAnimals.isEmpty())
         assertTrue(fakeAudio.notes.isEmpty())

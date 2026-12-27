@@ -5,10 +5,12 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
-const val MAX_JAR_COUNT: Int = 10
+const val JAR_TEN_FRAME_COUNT: Int = 10
 const val JAR_ITEM_RADIUS_FRAC: Float = 0.112f
+const val MIN_JAR_ITEM_RADIUS_FRAC: Float = 0.022f
 const val JAR_ASPECT_RATIO: Float = 1.06f // jarHeight / jarWidth
 const val JAR_GRAVITY: Float = 3.2f
 const val JAR_SUBSTEP_SEC: Float = 1f / 120f
@@ -17,6 +19,17 @@ const val JAR_COLLISION_ITERATIONS: Int = 6
 const val JAR_BOUNCE_RESTITUTION: Float = 0.26f
 const val JAR_DUMP_DURATION_SEC: Float = 2.0f
 const val JAR_DUMP_TARGET_TILT_DEG: Float = 118f
+
+/**
+ * Returns the circle radius fraction for [count] items inside the jar.
+ * Keeps the original chunky size up to 10 items, then scales by `sqrt(10 / count)`
+ * so total cross-sectional area stays constant and all items remain inside the jar.
+ */
+fun radiusFracForItemCount(count: Int): Float {
+    if (count <= JAR_TEN_FRAME_COUNT) return JAR_ITEM_RADIUS_FRAC
+    return (JAR_ITEM_RADIUS_FRAC * sqrt(JAR_TEN_FRAME_COUNT.toFloat() / count.toFloat()))
+        .coerceAtLeast(MIN_JAR_ITEM_RADIUS_FRAC)
+}
 
 enum class JarItemTheme {
     STARS,
@@ -31,8 +44,7 @@ enum class JarPhase {
 
 enum class DropJarOutcome {
     DROPPED,
-    FILLED_TO_TEN,
-    ALREADY_FULL,
+    MILESTONE_TEN,
 }
 
 /**
@@ -68,8 +80,8 @@ data class CountingJarState(
     val count: Int
         get() = if (phase == JarPhase.DUMPING) 0 else items.size
 
-    val isFull: Boolean
-        get() = phase == JarPhase.FILLING && items.size >= MAX_JAR_COUNT
+    val isAtMilestone: Boolean
+        get() = phase == JarPhase.FILLING && items.isNotEmpty() && items.size % JAR_TEN_FRAME_COUNT == 0
 
     val tiltDeg: Float
         get() = if (phase == JarPhase.DUMPING) {
@@ -92,9 +104,10 @@ fun createInitialCountingJarState(
 ): CountingJarState = CountingJarState(selectedTheme = selectedTheme)
 
 /**
- * Drops a chunky physical item of [CountingJarState.selectedTheme] at [dropXFrac]
- * (clamped inside the jar mouth). Existing items retain their own [JarItem.kind].
- * Dumping resets immediately on drop (zero wait).
+ * Drops a physical item of [CountingJarState.selectedTheme] at [dropXFrac]
+ * (clamped inside the jar mouth). Counting proceeds endlessly past 10 while
+ * shrinking all items smoothly to keep them inside the jar. Existing items
+ * retain their own [JarItem.kind]. Dumping resets immediately on drop (zero wait).
  */
 fun dropJarItem(
     state: CountingJarState,
@@ -112,21 +125,20 @@ fun dropJarItem(
         state
     }
 
-    if (baseState.items.size >= MAX_JAR_COUNT) {
-        return DropJarResult(
-            nextState = baseState.copy(celebrationTrigger = baseState.celebrationTrigger + 1),
-            outcome = DropJarOutcome.ALREADY_FULL,
-            newCount = MAX_JAR_COUNT,
-        )
-    }
-
     val index = baseState.items.size
-    val minX = JAR_ITEM_RADIUS_FRAC + 0.04f
-    val maxX = 1f - JAR_ITEM_RADIUS_FRAC - 0.04f
+    val newCount = index + 1
+    val targetRadius = radiusFracForItemCount(newCount)
+    val minX = targetRadius + 0.04f
+    val maxX = 1f - targetRadius - 0.04f
     val spawnX = if (dropXFrac != null) {
         dropXFrac.coerceIn(minX, maxX)
     } else {
         (0.50f + (random.nextFloat() * 2f - 1f) * 0.24f).coerceIn(minX, maxX)
+    }
+    val resizedExisting = if (baseState.items.isNotEmpty() && baseState.items.first().radiusFrac != targetRadius) {
+        baseState.items.map { item -> item.copy(radiusFrac = targetRadius) }
+    } else {
+        baseState.items
     }
     val newItem = JarItem(
         id = baseState.nextId,
@@ -138,16 +150,16 @@ fun dropJarItem(
         vyFrac = 0.28f,
         rotationDeg = (random.nextFloat() * 2f - 1f) * 18f,
         angularVelDeg = (random.nextFloat() * 2f - 1f) * 110f,
-        radiusFrac = JAR_ITEM_RADIUS_FRAC,
+        radiusFrac = targetRadius,
     )
-    val updatedItems = baseState.items + newItem
-    val reachedTen = updatedItems.size >= MAX_JAR_COUNT
+    val updatedItems = resizedExisting + newItem
+    val hitMilestone = newCount % JAR_TEN_FRAME_COUNT == 0
     val nextState = baseState.copy(
         phase = JarPhase.FILLING,
         items = updatedItems,
         nextId = baseState.nextId + 1,
         dropTrigger = baseState.dropTrigger + 1,
-        celebrationTrigger = if (reachedTen) {
+        celebrationTrigger = if (hitMilestone) {
             baseState.celebrationTrigger + 1
         } else {
             baseState.celebrationTrigger
@@ -155,8 +167,8 @@ fun dropJarItem(
     )
     return DropJarResult(
         nextState = nextState,
-        outcome = if (reachedTen) DropJarOutcome.FILLED_TO_TEN else DropJarOutcome.DROPPED,
-        newCount = updatedItems.size,
+        outcome = if (hitMilestone) DropJarOutcome.MILESTONE_TEN else DropJarOutcome.DROPPED,
+        newCount = newCount,
     )
 }
 

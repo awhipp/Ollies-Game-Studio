@@ -135,21 +135,14 @@ fun CountingJarGameletScreen(
         val result = dropJarItem(state, dropXFrac = xFrac)
         state = result.nextState
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        val word = formatCountForSpeech(resources, result.newCount)
         when (result.outcome) {
             DropJarOutcome.DROPPED -> {
-                val word = formatCountForSpeech(resources, result.newCount)
                 audio.speakItem(text = word, noteIndex = result.newCount - 1)
             }
-            DropJarOutcome.FILLED_TO_TEN -> {
+            DropJarOutcome.MILESTONE_TEN -> {
                 audio.playEffect(SoundEffect.SPARKLE)
-                audio.speakItem(
-                    text = formatCountForSpeech(resources, MAX_JAR_COUNT),
-                    noteIndex = MAX_JAR_COUNT - 1,
-                )
-            }
-            DropJarOutcome.ALREADY_FULL -> {
-                audio.playEffect(SoundEffect.SPARKLE)
-                audio.speakPrompt(formatCountForSpeech(resources, MAX_JAR_COUNT))
+                audio.speakItem(text = word, noteIndex = result.newCount - 1)
             }
         }
     }
@@ -206,7 +199,7 @@ fun CountingJarGameletScreen(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left zone: giant bouncy numeric badge + 10-dot ten-frame matching each item's mix
+        // Left zone: giant bouncy numeric badge + rolling 2x5 ten-frame matching each group of 10
         Column(
             modifier = Modifier
                 .width(204.dp)
@@ -214,10 +207,15 @@ fun CountingJarGameletScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
+            val badgeFontSize = when {
+                state.count >= 1000 -> 44.sp
+                state.count >= 100 -> 58.sp
+                else -> 84.sp
+            }
             Surface(
                 shape = RoundedCornerShape(34.dp),
                 color = PaperWhite,
-                border = BorderStroke(5.dp, if (state.isFull) ToyMeadow else ToySun),
+                border = BorderStroke(5.dp, if (state.isAtMilestone) ToyMeadow else ToySun),
                 shadowElevation = 6.dp,
                 modifier = Modifier
                     .size(156.dp)
@@ -229,16 +227,22 @@ fun CountingJarGameletScreen(
                     Text(
                         text = state.count.toString(),
                         style = MaterialTheme.typography.displayLarge.copy(
-                            fontSize = 84.sp,
-                            lineHeight = 90.sp,
+                            fontSize = badgeFontSize,
+                            lineHeight = badgeFontSize * 1.08f,
                         ),
+                        maxLines = 1,
                         fontWeight = FontWeight.Bold,
-                        color = if (state.isFull) ToyMeadow else InkNavy,
+                        color = if (state.isAtMilestone) ToyMeadow else InkNavy,
                     )
                 }
             }
 
-            // Mini 2x5 ten-frame reinforcing 1-to-1 correspondence and mixed colors
+            // Rolling 2x5 ten-frame showing the active group of 10 items (1..10, 11..20, ...)
+            val pageStart = if (state.count == 0) {
+                0
+            } else {
+                ((state.count - 1) / JAR_TEN_FRAME_COUNT) * JAR_TEN_FRAME_COUNT
+            }
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = WarmSandSurface,
@@ -252,7 +256,7 @@ fun CountingJarGameletScreen(
                     for (row in 0 until 2) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (col in 0 until 5) {
-                                val itemIdx = row * 5 + col
+                                val itemIdx = pageStart + row * 5 + col
                                 val item = if (state.phase == JarPhase.FILLING) state.items.getOrNull(itemIdx) else null
                                 val filled = item != null
                                 val dotColor = if (filled) itemDotColor(item) else SoftBorder.copy(alpha = 0.65f)
@@ -329,9 +333,9 @@ fun CountingJarGameletScreen(
                         cornerRadius = bodyRadius,
                     )
 
-                    // Subtle "next up" floating preview peeking above mouth when jar has room
-                    if (!state.isFull && state.phase == JarPhase.FILLING) {
-                        val previewR = jarW * JAR_ITEM_RADIUS_FRAC * 0.78f
+                    // Subtle "next up" floating preview peeking above mouth during filling
+                    if (state.phase == JarPhase.FILLING) {
+                        val previewR = jarW * radiusFracForItemCount(state.items.size + 1) * 0.78f
                         drawJarItemGraphic(
                             kind = state.selectedTheme,
                             cx = jarLeft + jarW * 0.5f,
@@ -434,15 +438,15 @@ fun CountingJarGameletScreen(
             ToyPillButton(
                 text = stringResource(R.string.countingjar_dump_button),
                 onClick = { handleDump() },
-                backgroundColor = if (state.isFull) ToyCoral else ToyOrange,
-                shadowColor = if (state.isFull) ToyCoralDeep else ToySunDeep,
+                backgroundColor = if (state.isAtMilestone) ToyCoral else ToyOrange,
+                shadowColor = if (state.isAtMilestone) ToyCoralDeep else ToySunDeep,
                 icon = Icons.Rounded.DeleteSweep,
                 testTag = "countingjar_dump_button",
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp)
-                    .alpha(if (state.count > 0 || state.isFull) 1f else 0.55f),
+                    .alpha(if (state.count > 0) 1f else 0.55f),
             )
         }
     }
@@ -514,7 +518,7 @@ private fun DrawScope.drawJarStar(
     }
     path.close()
     drawPath(path, fill)
-    drawPath(path, InkNavy, style = Stroke(width = (radius * 0.11f).coerceAtLeast(2.5f), join = StrokeJoin.Round))
+    drawPath(path, InkNavy, style = Stroke(width = (radius * 0.11f).coerceAtLeast(1.5f), join = StrokeJoin.Round))
     drawCircle(
         color = PaperWhite.copy(alpha = 0.72f),
         radius = radius * 0.16f,
@@ -550,7 +554,7 @@ private fun DrawScope.drawJarMarble(
         color = InkNavy,
         radius = radius,
         center = Offset(cx, cy),
-        style = Stroke(width = (radius * 0.11f).coerceAtLeast(2.5f)),
+        style = Stroke(width = (radius * 0.11f).coerceAtLeast(1.5f)),
     )
     drawCircle(
         color = PaperWhite.copy(alpha = 0.88f),
@@ -565,7 +569,7 @@ private fun DrawScope.drawJarDuck(
     radius: Float,
 ) {
     val outline = Stroke(
-        width = (radius * 0.11f).coerceAtLeast(2.5f),
+        width = (radius * 0.11f).coerceAtLeast(1.5f),
         cap = StrokeCap.Round,
         join = StrokeJoin.Round,
     )
@@ -598,7 +602,7 @@ private fun DrawScope.drawJarDuck(
         useCenter = false,
         topLeft = Offset(cx - radius * 0.18f, cy + radius * 0.14f),
         size = Size(radius * 0.78f, radius * 0.42f),
-        style = Stroke(width = (radius * 0.12f).coerceAtLeast(2.5f), cap = StrokeCap.Round),
+        style = Stroke(width = (radius * 0.12f).coerceAtLeast(1.5f), cap = StrokeCap.Round),
     )
     drawCircle(InkNavy, radius * 0.11f, Offset(headCenter.x - radius * 0.14f, headCenter.y - radius * 0.08f))
     drawCircle(PaperWhite, radius * 0.04f, Offset(headCenter.x - radius * 0.18f, headCenter.y - radius * 0.12f))

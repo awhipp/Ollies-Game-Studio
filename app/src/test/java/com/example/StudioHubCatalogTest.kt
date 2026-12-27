@@ -99,4 +99,50 @@ class StudioHubCatalogTest {
             ).size,
         )
     }
+
+    @Test
+    fun resolveHubScrollIndex_preservesAnchorAcrossRecentStripInsertionAndClampsFallback() {
+        val noRecentIdx = com.example.ui.hub.resolveHubScrollIndex(
+            gamelets = allGamelets,
+            filter = HubFilter.All,
+            favoriteIds = emptySet(),
+            recentIds = emptyList(),
+            anchorKey = "busyboard",
+            fallbackIndex = 0,
+        )
+        val withRecentIdx = com.example.ui.hub.resolveHubScrollIndex(
+            gamelets = allGamelets,
+            filter = HubFilter.All,
+            favoriteIds = emptySet(),
+            recentIds = listOf("busyboard"),
+            anchorKey = "busyboard",
+            fallbackIndex = noRecentIdx,
+        )
+        // Adding the Recently Played strip shifts every subsequent item index by +1
+        assertEquals(noRecentIdx + 1, withRecentIdx)
+
+        // Missing key falls back safely and clamps to valid bounds
+        assertEquals(
+            0,
+            com.example.ui.hub.resolveHubScrollIndex(
+                gamelets = allGamelets,
+                filter = HubFilter.Favorites,
+                favoriteIds = emptySet(),
+                recentIds = emptyList(),
+                anchorKey = "missing",
+                fallbackIndex = 5,
+            ),
+        )
+        assertEquals(
+            1,
+            com.example.ui.hub.resolveHubScrollIndex(
+                gamelets = allGamelets,
+                filter = HubFilter.Favorites,
+                favoriteIds = setOf("coloring", "drums"),
+                recentIds = emptyList(),
+                anchorKey = "missing",
+                fallbackIndex = 99,
+            ),
+        )
+    }
 }

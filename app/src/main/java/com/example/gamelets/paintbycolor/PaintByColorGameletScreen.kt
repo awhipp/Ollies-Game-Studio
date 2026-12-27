@@ -50,7 +50,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -115,7 +114,6 @@ fun PaintByColorGameletScreen(
     audio: GameletAudioCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    val resources = LocalResources.current
     val haptics = LocalHapticFeedback.current
 
     var state by remember { mutableStateOf(createInitialPaintByColorState()) }
@@ -235,7 +233,7 @@ fun PaintByColorGameletScreen(
                                         lastTapColor = choice.color
                                         rippleTrigger += 1
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        audio.speakItem(resources.getString(choice.nameRes), choice.noteIndex)
+                                        audio.playNote(choice.noteIndex)
                                         if (result.didCompleteTemplate) {
                                             audio.playEffect(SoundEffect.SPARKLE)
                                         }

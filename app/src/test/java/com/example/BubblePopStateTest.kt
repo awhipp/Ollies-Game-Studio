@@ -188,4 +188,15 @@ class BubblePopStateTest {
         assertEquals(12, twelfth.spokenCount)
         assertEquals(12, twelfth.nextState.totalPopped)
     }
+
+    @Test
+    fun stepBubbleSimulation_spawnsAtFasterCadence() {
+        val random = Random(123)
+        var state = BubblePopSimulationState(bubbles = emptyList(), nextId = 1L)
+        repeat(40) {
+            state = stepBubbleSimulation(state, 0.05f, random)
+        }
+        assertTrue("Expected >= 3 bubbles spawned in 2.0s (got ${state.bubbles.size})", state.bubbles.size >= 3)
+        assertTrue(state.bubbles.size <= MAX_ACTIVE_BUBBLES)
+    }
 }

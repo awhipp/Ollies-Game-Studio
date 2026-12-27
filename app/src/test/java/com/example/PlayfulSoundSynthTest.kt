@@ -139,4 +139,142 @@ class PlayfulSoundSynthTest {
     fun nonVehicleEffect_returnsEmptyFromVehicleHelper() {
         assertEquals(0, synthesizeVehicleSfxPcm(SoundEffect.POP).size)
     }
+
+    @Test
+    fun staticTrackLifecycle_acceptsNoStaticDataBeforeWrite_andRecoversOnFailures() =
+        kotlinx.coroutines.test.runTest {
+            val dispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+
+            class FakeStaticTrack(
+                override var state: Int = android.media.AudioTrack.STATE_NO_STATIC_DATA,
+                var writeResult: Int? = null,
+                var stayNoStaticDataAfterWrite: Boolean = false,
+                var reloadResult: Int = android.media.AudioTrack.SUCCESS,
+            ) : com.example.audio.StaticTrackHandle {
+                override var playState: Int = android.media.AudioTrack.PLAYSTATE_STOPPED
+                var writeCalls = 0
+                var reloadCalls = 0
+                var playCalls = 0
+                var stopCalls = 0
+                var releaseCalls = 0
+
+                override fun write(samples: ShortArray, offset: Int, size: Int): Int {
+                    writeCalls++
+                    val result = writeResult ?: size
+                    if (result > 0 && !stayNoStaticDataAfterWrite) {
+                        state = android.media.AudioTrack.STATE_INITIALIZED
+                    }
+                    return result
+                }
+
+                override fun reloadStaticData(): Int {
+                    reloadCalls++
+                    return reloadResult
+                }
+
+                override fun play() {
+                    check(state == android.media.AudioTrack.STATE_INITIALIZED) {
+                        "play() called before track initialized (state=$state)"
+                    }
+                    playCalls++
+                    playState = android.media.AudioTrack.PLAYSTATE_PLAYING
+                }
+
+                override fun stop() {
+                    stopCalls++
+                    playState = android.media.AudioTrack.PLAYSTATE_STOPPED
+                }
+
+                override fun release() {
+                    releaseCalls++
+                    state = android.media.AudioTrack.STATE_UNINITIALIZED
+                }
+            }
+
+            // 1. Drums & cached effects starting in STATE_NO_STATIC_DATA initialize via write() and play
+            val createdTracks = mutableListOf<FakeStaticTrack>()
+            val synth = com.example.audio.PlayfulSoundSynth(
+                staticTrackFactory = { FakeStaticTrack().also { createdTracks += it } },
+                noteDispatcher = dispatcher,
+                drumDispatcher = dispatcher,
+                effectDispatcher = dispatcher,
+            )
+
+            synth.playDrum(DrumInstrument.BOOM_DRUM)
+            synth.playEffect(SoundEffect.BUS_HONK)
+            synth.playMarimbaNote(0)
+            testScheduler.runCurrent()
+
+            assertEquals(3, createdTracks.size)
+            assertTrue(createdTracks.all { it.writeCalls == 1 && it.playCalls == 1 && it.releaseCalls == 0 })
+
+            // 2. Reload failure stops, releases stale track, and recreates cleanly before playing
+            val drumTrack = createdTracks[0]
+            drumTrack.reloadResult = android.media.AudioTrack.ERROR_DEAD_OBJECT
+            synth.playDrum(DrumInstrument.BOOM_DRUM)
+            testScheduler.runCurrent()
+
+            assertEquals(1, drumTrack.reloadCalls)
+            assertEquals(1, drumTrack.releaseCalls)
+            assertEquals(4, createdTracks.size)
+            assertEquals(1, createdTracks[3].playCalls)
+            synth.release()
+
+            // 3. Truly uninitialized track releases immediately without write() or play()
+            val badTracks = mutableListOf<FakeStaticTrack>()
+            val badSynth = com.example.audio.PlayfulSoundSynth(
+                staticTrackFactory = {
+                    FakeStaticTrack(state = android.media.AudioTrack.STATE_UNINITIALIZED)
+                        .also { badTracks += it }
+                },
+                noteDispatcher = dispatcher,
+                drumDispatcher = dispatcher,
+                effectDispatcher = dispatcher,
+            )
+            badSynth.playDrum(DrumInstrument.SNARE)
+            testScheduler.runCurrent()
+            assertEquals(1, badTracks.size)
+            assertEquals(0, badTracks[0].writeCalls)
+            assertEquals(0, badTracks[0].playCalls)
+            assertEquals(1, badTracks[0].releaseCalls)
+            badSynth.release()
+
+            // 4. Negative write or stuck STATE_NO_STATIC_DATA releases without play()
+            val writeFailTracks = mutableListOf<FakeStaticTrack>()
+            val writeFailSynth = com.example.audio.PlayfulSoundSynth(
+                staticTrackFactory = {
+                    FakeStaticTrack(writeResult = android.media.AudioTrack.ERROR_BAD_VALUE)
+                        .also { writeFailTracks += it }
+                },
+                noteDispatcher = dispatcher,
+                drumDispatcher = dispatcher,
+                effectDispatcher = dispatcher,
+            )
+            writeFailSynth.playEffect(SoundEffect.TRAIN_CHOO)
+            testScheduler.runCurrent()
+            assertEquals(1, writeFailTracks.size)
+            assertEquals(1, writeFailTracks[0].writeCalls)
+            assertEquals(0, writeFailTracks[0].playCalls)
+            assertEquals(1, writeFailTracks[0].releaseCalls)
+            writeFailSynth.release()
+
+            // 5. Positive write count that leaves track stuck in STATE_NO_STATIC_DATA releases without play()
+            val stuckTracks = mutableListOf<FakeStaticTrack>()
+            val stuckSynth = com.example.audio.PlayfulSoundSynth(
+                staticTrackFactory = {
+                    FakeStaticTrack(stayNoStaticDataAfterWrite = true)
+                        .also { stuckTracks += it }
+                },
+                noteDispatcher = dispatcher,
+                drumDispatcher = dispatcher,
+                effectDispatcher = dispatcher,
+            )
+            stuckSynth.playEffect(SoundEffect.FIRE_TRUCK_BELL)
+            testScheduler.runCurrent()
+            assertEquals(1, stuckTracks.size)
+            assertEquals(1, stuckTracks[0].writeCalls)
+            assertEquals(0, stuckTracks[0].playCalls)
+            assertEquals(1, stuckTracks[0].releaseCalls)
+            stuckSynth.release()
+        }
 }

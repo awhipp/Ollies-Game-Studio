@@ -662,3 +662,15 @@ internal fun highestBlockTopUnits(blocks: List<TowerBlock>): Float {
     }
     return top
 }
+
+internal fun towerHorizontalSpanUnits(blocks: List<TowerBlock>): Pair<Float, Float>? {
+    var minX = Float.POSITIVE_INFINITY
+    var maxX = Float.NEGATIVE_INFINITY
+    for (b in blocks) {
+        if (abs(b.x) > PLAYMAT_HALF_WIDTH + 1.5f || b.y < 0f) continue
+        val aabb = worldAabb(worldPolys(b))
+        if (aabb.minX < minX) minX = aabb.minX
+        if (aabb.maxX > maxX) maxX = aabb.maxX
+    }
+    return if (minX.isFinite() && maxX.isFinite()) minX to maxX else null
+}
