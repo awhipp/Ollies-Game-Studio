@@ -159,7 +159,7 @@ class StudioUiQoLTest {
             unlockBounds.overlaps(smallBrushBounds),
         )
         assertEquals(unlockedCanvasBounds.top, lockedCanvasBounds.top)
-        assertEquals(unlockedCanvasBounds.height, lockedCanvasBounds.height)
+        assertEquals(unlockedCanvasBounds.bottom, lockedCanvasBounds.bottom)
 
         // Partial 1.5s hold on Unlock keeps locked
         composeTestRule.onNodeWithTag("parent_hold_to_unlock_button").performTouchInput { down(center) }
