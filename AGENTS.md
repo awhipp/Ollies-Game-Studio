@@ -40,8 +40,9 @@ Keep these non-negotiable guardrails intact for every change:
 | `app/src/main/res/values/strings.xml` | All user-facing and spoken labels. |
 | `app/src/test/` | JVM unit tests and Robolectric tests (`robolectric.properties` pins `sdk=36`). |
 | `gradle/libs.versions.toml` | Centralized dependency and plugin version catalog. |
-| `.github/workflows/ci.yml` | PR and `main` validation (`build-and-test` required check). |
-| `.github/workflows/release.yml` | Automated signed release APK build and GitHub Release publishing on push to `main`. |
+| `.github/actions/setup-android/action.yml` | Shared composite action for JDK 21, Gradle, and conditional Android SDK 37 setup. |
+| `.github/workflows/ci.yml` | PR and manual validation (`build-and-test` required check, with docs-only fast path). |
+| `.github/workflows/release.yml` | Automated `main` verification (`testDebugUnitTest`, `lintDebug`, `assembleRelease`) and signed GitHub Release publishing. |
 
 ## Adding a New Gamelet
 
@@ -74,7 +75,7 @@ Keep these non-negotiable guardrails intact for every change:
 - **SDK levels**:
   - `minSdk = 24` (Android 7.0+).
   - **`targetSdk = 35` (Android 15) is intentional**: targeting API 36+ causes Android 16/17 tablets (`sw >= 600dp`) to ignore `android:screenOrientation="sensorLandscape"` (and API 37 removes the opt-out). Do **not** raise `targetSdk` above `35` unless layouts are explicitly updated and verified for portrait/adaptive orientations.
-  - `compileSdk = 37` is kept so current AndroidX/Compose dependencies compile cleanly. Ensure `platforms;android-37.0` and `build-tools;37.0.0` are installed in the SDK.
+  - `compileSdk = 37` is kept so current AndroidX/Compose dependencies compile cleanly. Ensure `platforms;android-37.0`, `build-tools;36.0.0` (AGP 9.1.1 default), and `build-tools;37.0.0` are installed in the SDK.
 - **Robolectric**: `app/src/test/resources/robolectric.properties` pins `sdk=36` because Robolectric `4.16.1` does not yet support API 37.
 - **Identity (do not change casually)**: `namespace = "com.example"` and `applicationId = "com.aistudio.olliesgamestudio.kqxjmv"`. Changing `applicationId` breaks in-place updates on tablets that already have the app installed; ask the user before renaming.
 - **Legacy AI Studio leftovers**: Unused plugins (`google-services`, `secrets`, `google-devtools-ksp`), commented dependencies in `app/build.gradle.kts`, `Theme.MyApplication`, unused `colors.xml` entries, `.env.example`, and `metadata.json` remain from the original export. Leave unrelated cleanup for dedicated PRs.
