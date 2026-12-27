@@ -3,8 +3,6 @@ name: CI
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -18,36 +16,53 @@ jobs:
   build-and-test:
     name: build-and-test
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/checkout@v7
         with:
-          distribution: temurin
-          java-version: "21"
+          # Depth 2 fetches both parents of GitHub's synthetic PR merge commit for diffing.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Ensure Android SDK 37 is installed
+      - name: Detect docs-only PR changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER="$(command -v sdkmanager)"
+          docs_only=false
+          if [ "$EVENT_NAME" = "pull_request" ] \
+            && git rev-parse --verify -q HEAD^1 > /dev/null \
+            && git rev-parse --verify -q HEAD^2 > /dev/null; then
+            if CHANGED="$(git diff --no-renames --name-only HEAD^1 HEAD)" && [ -n "$CHANGED" ]; then
+              docs_only=true
+              while IFS= read -r file; do
+                case "$file" in
+                  *.md|docs/*) ;;
+                  *)
+                    docs_only=false
+                    break
+                    ;;
+                esac
+              done <<< "$CHANGED"
+            fi
           fi
-          (yes || true) | "$SDKMANAGER" --licenses > /dev/null
-          "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0"
+          if [ "$docs_only" = "true" ]; then
+            echo "Docs-only PR detected; skipping Android setup and Gradle tasks."
+          fi
+          echo "docs_only=${docs_only}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Android build environment
+        if: steps.changes.outputs.docs_only != 'true'
+        uses: ./.github/actions/setup-android
 
       - name: Run unit tests, lint, and debug APK build
+        if: steps.changes.outputs.docs_only != 'true'
         run: ./gradlew --stacktrace testDebugUnitTest lintDebug assembleDebug
 
       - name: Upload test and lint reports on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ci-reports-${{ github.run_id }}
           path: |
