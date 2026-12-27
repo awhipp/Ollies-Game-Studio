@@ -31,6 +31,10 @@
     <string name="gamelet_colors_subtitle">Tap bright colors to learn names</string>
     <string name="gamelet_shapes_title">Shape Playground</string>
     <string name="gamelet_shapes_subtitle">Tap fun shapes to hear each one</string>
+    <string name="gamelet_xylophone_title">Rainbow Xylophone</string>
+    <string name="gamelet_xylophone_subtitle">Tap &amp; slide rainbow bars to make music</string>
+    <string name="gamelet_peekaboo_title">Peek-a-Boo Doors</string>
+    <string name="gamelet_peekaboo_subtitle">Tap hiding spots to find animal friends</string>
 
     <!-- Coloring Studio strings -->
     <string name="coloring_undo">Undo</string>
@@ -80,4 +84,14 @@
     <string name="shape_rectangle">Rectangle</string>
     <string name="shape_oval">Oval</string>
     <string name="shape_diamond">Diamond</string>
+
+    <!-- Rainbow Xylophone strings -->
+    <string name="xylophone_bar_description">%1$s note bar</string>
+
+    <!-- Peek-a-Boo Doors strings -->
+    <string name="peekaboo_hide_again">Hide Again!</string>
+    <string name="peekaboo_hide_again_announcement">Hide again!</string>
+    <string name="peekaboo_reveal_announcement">Peek-a-boo! %1$s!</string>
+    <string name="peekaboo_door_closed_description">Closed hiding spot %1$d. Tap to open!</string>
+    <string name="peekaboo_door_open_description">%1$s peeking out. Tap to hear again!</string>
 </resources>

@@ -29,6 +29,21 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
+ * Canonical ordered list of all 8 Animal Friends supported by both
+ * [AnimalIllustration] and [com.example.audio.AnimalSoundSynth].
+ */
+val AllAnimalIds: List<String> = listOf(
+    "dog",
+    "cat",
+    "cow",
+    "duck",
+    "lion",
+    "elephant",
+    "frog",
+    "monkey",
+)
+
+/**
  * Charming, high-contrast picture-book vector illustrations for all 8 Animal Friends.
  * Resolution-independent and unmistakably recognizable for toddlers.
  */

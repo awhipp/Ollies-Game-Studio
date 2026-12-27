@@ -30,7 +30,7 @@ import com.example.ui.theme.ToyTeal
 import com.example.ui.theme.ToyTealDeep
 import com.example.ui.theme.ToyTealSoft
 
-private val AnimalCards = listOf(
+val AnimalCards = listOf(
     LearningCardItem("dog", R.string.animal_dog, ToyOrange, ToyOrangeDeep, ToyOrangeSoft, 0),
     LearningCardItem("cat", R.string.animal_cat, ToyCoral, ToyCoralDeep, ToyCoralSoft, 1),
     LearningCardItem("cow", R.string.animal_cow, ToyBerry, ToyBerryDeep, ToyBerrySoft, 2),
@@ -50,6 +50,13 @@ fun AnimalsGameletScreen(
         gameletId = "animals",
         items = AnimalCards,
         audio = audio,
+        onItemTap = { item, label ->
+            audio.speakAnimal(
+                animalId = item.id,
+                text = label,
+                noteIndex = item.noteIndex,
+            )
+        },
         artwork = { item, _, artModifier ->
             AnimalIllustration(
                 animalId = item.id,

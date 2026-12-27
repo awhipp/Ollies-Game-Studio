@@ -5,9 +5,11 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.Collections
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -24,10 +26,15 @@ enum class SoundEffect {
 /**
  * Generates warm, toddler-friendly marimba and playful chime effects in memory
  * using PCM synthesis. Works 100% offline with zero external audio assets.
+ *
+ * Uses an 8-slot reusable MODE_STATIC AudioTrack cache for pentatonic notes so
+ * rapid xylophone glissandos and multi-touch never leak or exhaust mixer slots.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class PlayfulSoundSynth {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val noteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(2))
+    private val effectScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(MAX_CONCURRENT_EFFECTS))
 
     // C-major pentatonic scale (C5, D5, E5, G5, A5, C6, D6, E6)
     private val pentatonicHz = doubleArrayOf(
@@ -41,15 +48,29 @@ class PlayfulSoundSynth {
         1318.51,
     )
 
+    private val noteBuffers: Array<ShortArray> = Array(pentatonicHz.size) { index ->
+        synthesizeMarimba(freq = pentatonicHz[index], durationMs = NOTE_DURATION_MS, volume = 0.44)
+    }
+    private val noteTracks: Array<AudioTrack?> = arrayOfNulls(pentatonicHz.size)
+    private val noteLocks: Array<Any> = Array(pentatonicHz.size) { Any() }
+    private val activeEffectTracks: MutableSet<AudioTrack> =
+        Collections.synchronizedSet(mutableSetOf())
+
+    @Volatile
+    private var released = false
+
     fun playMarimbaNote(noteIndex: Int) {
-        val freq = pentatonicHz[Math.floorMod(noteIndex, pentatonicHz.size)]
-        scope.launch {
-            playPcm(synthesizeMarimba(freq = freq, durationMs = 150, volume = 0.42))
+        if (released) return
+        val slot = Math.floorMod(noteIndex, pentatonicHz.size)
+        noteScope.launch {
+            playCachedNote(slot)
         }
     }
 
     fun playEffect(effect: SoundEffect) {
-        scope.launch {
+        if (released) return
+        effectScope.launch {
+            if (released) return@launch
             val pcm = when (effect) {
                 SoundEffect.POP -> synthesizePitchGlide(
                     startHz = 360.0,
@@ -82,12 +103,55 @@ class PlayfulSoundSynth {
                     volume = 0.32,
                 )
             }
-            playPcm(pcm)
+            playOneShotPcm(pcm)
         }
     }
 
     fun release() {
-        scope.cancel()
+        released = true
+        noteScope.cancel()
+        effectScope.cancel()
+        for (slot in noteTracks.indices) {
+            synchronized(noteLocks[slot]) {
+                val track = noteTracks[slot]
+                noteTracks[slot] = null
+                safeStopAndRelease(track)
+            }
+        }
+        val toRelease = synchronized(activeEffectTracks) {
+            activeEffectTracks.toList().also { activeEffectTracks.clear() }
+        }
+        toRelease.forEach { safeStopAndRelease(it) }
+    }
+
+    private fun playCachedNote(slot: Int) {
+        synchronized(noteLocks[slot]) {
+            if (released) return
+            val samples = noteBuffers[slot]
+            try {
+                val existing = noteTracks[slot]
+                val track = if (existing != null && existing.state == AudioTrack.STATE_INITIALIZED) {
+                    if (existing.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                        existing.stop()
+                    }
+                    existing.reloadStaticData()
+                    existing
+                } else {
+                    safeStopAndRelease(existing)
+                    createStaticTrack(samples)?.also {
+                        it.write(samples, 0, samples.size)
+                        noteTracks[slot] = it
+                    }
+                }
+                if (!released) {
+                    track?.play()
+                }
+            } catch (_: Throwable) {
+                // Gracefully ignore if audio hardware is unavailable (e.g., unit tests/headless env)
+                safeStopAndRelease(noteTracks[slot])
+                noteTracks[slot] = null
+            }
+        }
     }
 
     private fun synthesizeMarimba(
@@ -100,11 +164,14 @@ class PlayfulSoundSynth {
         for (i in 0 until sampleCount) {
             val t = i.toDouble() / SAMPLE_RATE
             val attack = (i / (SAMPLE_RATE * 0.004)).coerceAtMost(1.0)
-            val decay = exp(-t * 22.0)
+            val decay = exp(-t * 13.5)
             val fundamental = sin(2.0 * PI * freq * t)
-            val overtone = 0.25 * sin(2.0 * PI * freq * 2.0 * t) * exp(-t * 38.0)
-            val value = (fundamental + overtone) * attack * decay * volume
-            samples[i] = (value * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            val overtone = 0.28 * sin(2.0 * PI * freq * 2.0 * t) * exp(-t * 28.0)
+            val shimmer = 0.08 * sin(2.0 * PI * freq * 3.0 * t) * exp(-t * 42.0)
+            val fadeOut = ((sampleCount - i) / (SAMPLE_RATE * 0.012)).coerceIn(0.0, 1.0)
+            val value = (fundamental + overtone + shimmer) * attack * decay * fadeOut * volume
+            samples[i] = (value * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         return samples
     }
@@ -124,7 +191,8 @@ class PlayfulSoundSynth {
             phase += 2.0 * PI * freq / SAMPLE_RATE
             val envelope = sin(PI * progress)
             val value = sin(phase) * envelope * volume
-            samples[i] = (value * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            samples[i] = (value * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         return samples
     }
@@ -144,8 +212,8 @@ class PlayfulSoundSynth {
         return out
     }
 
-    private fun playPcm(samples: ShortArray) {
-        if (samples.isEmpty()) return
+    private fun createStaticTrack(samples: ShortArray): AudioTrack? {
+        if (samples.isEmpty()) return null
         val byteCount = samples.size * 2
         val minBuf = AudioTrack.getMinBufferSize(
             SAMPLE_RATE,
@@ -153,26 +221,35 @@ class PlayfulSoundSynth {
             AudioFormat.ENCODING_PCM_16BIT,
         ).coerceAtLeast(byteCount)
 
+        return AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(SAMPLE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setBufferSizeInBytes(minBuf)
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .build()
+    }
+
+    private fun playOneShotPcm(samples: ShortArray) {
+        if (samples.isEmpty() || released) return
         var track: AudioTrack? = null
         try {
-            track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(SAMPLE_RATE)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build(),
-                )
-                .setBufferSizeInBytes(minBuf)
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .build()
-
+            track = createStaticTrack(samples) ?: return
+            if (released) {
+                safeStopAndRelease(track)
+                return
+            }
+            activeEffectTracks.add(track)
             track.write(samples, 0, samples.size)
             track.play()
             val durationMs = (samples.size * 1000L) / SAMPLE_RATE
@@ -180,15 +257,27 @@ class PlayfulSoundSynth {
         } catch (_: Throwable) {
             // Gracefully ignore if audio hardware is unavailable (e.g., unit tests/headless env)
         } finally {
-            try {
-                track?.stop()
-                track?.release()
-            } catch (_: Throwable) {
+            if (track != null) {
+                activeEffectTracks.remove(track)
+                safeStopAndRelease(track)
             }
+        }
+    }
+
+    private fun safeStopAndRelease(track: AudioTrack?) {
+        if (track == null) return
+        try {
+            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                track.stop()
+            }
+            track.release()
+        } catch (_: Throwable) {
         }
     }
 
     companion object {
         private const val SAMPLE_RATE = 22050
+        private const val NOTE_DURATION_MS = 280
+        private const val MAX_CONCURRENT_EFFECTS = 4
     }
 }

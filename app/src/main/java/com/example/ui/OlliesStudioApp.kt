@@ -73,6 +73,14 @@ fun OlliesStudioApp(
             override fun playEffect(effect: SoundEffect) {
                 audioEngine.playEffect(effect)
             }
+
+            override fun playNote(noteIndex: Int) {
+                audioEngine.playNote(noteIndex)
+            }
+
+            override fun speakAnimal(animalId: String, text: String, noteIndex: Int) {
+                audioEngine.speakAnimal(animalId, text, noteIndex)
+            }
         }
     }
 
