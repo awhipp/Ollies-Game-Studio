@@ -353,4 +353,18 @@
         <item quantity="one">Loaded 1 train</item>
         <item quantity="other">Loaded %1$d trains</item>
     </plurals>
+
+    <!-- Rainbow Pegboard strings -->
+    <string name="gamelet_pegboard_title">Rainbow Pegboard</string>
+    <string name="gamelet_pegboard_subtitle">Pop bright pegs &amp; build fun patterns</string>
+    <string name="pegboard_pattern_blank">Blank</string>
+    <string name="pegboard_pattern_heart">Heart</string>
+    <string name="pegboard_pattern_sun">Sun</string>
+    <string name="pegboard_pattern_boat">Boat</string>
+    <string name="pegboard_pattern_flower">Flower</string>
+    <string name="pegboard_undo">Undo</string>
+    <string name="pegboard_clear">Clear</string>
+    <string name="pegboard_color_description">%1$s peg</string>
+    <string name="pegboard_cell_empty_description">Row %1$d column %2$d empty hole. Tap to place a peg!</string>
+    <string name="pegboard_cell_filled_description">Row %1$d column %2$d %3$s peg. Tap to change or remove!</string>
 </resources>
