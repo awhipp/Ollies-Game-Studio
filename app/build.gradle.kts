@@ -92,6 +92,17 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 
 tasks.withType<Test>().configureEach {
   timeout.set(Duration.ofMinutes(4))
+  // Robolectric's MavenDependencyResolver ignores settings.gradle.kts and hits repo1.maven.org
+  // directly from the forked test JVM, which can trigger Sonatype HTTP 429 limits on shared CI/VM IPs.
+  val robolectricRepoUrl =
+    providers.gradleProperty("robolectric.dependency.repo.url").orNull?.takeIf { it.isNotBlank() }
+      ?: providers.systemProperty("robolectric.dependency.repo.url").orNull?.takeIf { it.isNotBlank() }
+      ?: "https://maven-central.storage-download.googleapis.com/maven2"
+  systemProperty("robolectric.dependency.repo.url", robolectricRepoUrl)
+  val mavenLocal = providers.systemProperty("maven.repo.local").orNull?.takeIf { it.isNotBlank() }
+  if (mavenLocal != null) {
+    systemProperty("maven.repo.local", mavenLocal)
+  }
 }
 
 // Some unused dependencies are commented out below instead of being removed.
