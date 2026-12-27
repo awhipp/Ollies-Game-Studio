@@ -105,6 +105,7 @@ fun ToyBlockCard(
     depth: Dp = 7.dp,
     borderColor: Color = Color.White.copy(alpha = 0.45f),
     testTag: String? = null,
+    contentDescription: String? = null,
     bounceTrigger: Int = 0,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -170,7 +171,12 @@ fun ToyBlockCard(
                     indication = null,
                     role = Role.Button,
                     onClick = onClick,
-                ),
+                )
+                .semantics {
+                    if (contentDescription != null) {
+                        this.contentDescription = contentDescription
+                    }
+                },
         ) {
             Box(
                 modifier = Modifier.fillMaxSize(),

@@ -225,4 +225,38 @@
     <string name="wash_canvas_description">Wash and shine stage. Scrub or tap mud, foam, or dust blobs to clean the picture!</string>
     <string name="wash_subject_description">%1$s picture to wash</string>
     <string name="wash_progress_description">%1$d percent clean</string>
+
+    <!-- Silly Face Builder strings -->
+    <string name="gamelet_sillyface_title">Silly Face</string>
+    <string name="gamelet_sillyface_subtitle">Mix hats, glasses &amp; goofy smiles</string>
+    <string name="sillyface_category_hat">Hats</string>
+    <string name="sillyface_category_eyes">Eyes</string>
+    <string name="sillyface_category_nose">Nose</string>
+    <string name="sillyface_category_mouth">Mouth</string>
+    <string name="sillyface_category_accessory">Extras</string>
+    <string name="sillyface_none">None</string>
+    <string name="sillyface_hat_party">Party hat</string>
+    <string name="sillyface_hat_crown">Crown</string>
+    <string name="sillyface_hat_sun">Sun hat</string>
+    <string name="sillyface_hat_beanie">Beanie</string>
+    <string name="sillyface_eyes_happy">Happy eyes</string>
+    <string name="sillyface_eyes_star_shades">Star glasses</string>
+    <string name="sillyface_eyes_round_glasses">Round glasses</string>
+    <string name="sillyface_eyes_sleepy">Sleepy eyes</string>
+    <string name="sillyface_nose_button">Button nose</string>
+    <string name="sillyface_nose_clown_red">Red nose</string>
+    <string name="sillyface_nose_heart">Heart nose</string>
+    <string name="sillyface_nose_triangle">Triangle nose</string>
+    <string name="sillyface_mouth_big_grin">Big grin</string>
+    <string name="sillyface_mouth_surprised_o">Surprised</string>
+    <string name="sillyface_mouth_goofy_tongue">Silly tongue</string>
+    <string name="sillyface_mouth_giggle">Giggle</string>
+    <string name="sillyface_mouth_sleepy_yawn">Sleepy yawn</string>
+    <string name="sillyface_accessory_bowtie">Bowtie</string>
+    <string name="sillyface_accessory_flower">Flower</string>
+    <string name="sillyface_accessory_curly_tuft">Curly hair</string>
+    <string name="sillyface_surprise_button">Surprise!</string>
+    <string name="sillyface_reset_button">Reset</string>
+    <string name="sillyface_character_description">Silly face character. Tap to tickle and bounce!</string>
+    <string name="sillyface_category_description">%1$s: %2$s. Tap to change!</string>
 </resources>

@@ -35,6 +35,8 @@ import com.example.gamelets.peekaboo.PeekabooBadgeIllustration
 import com.example.gamelets.peekaboo.PeekabooGameletScreen
 import com.example.gamelets.popup.PopupToyBadgeIllustration
 import com.example.gamelets.popup.PopupToyGameletScreen
+import com.example.gamelets.sillyface.SillyFaceBadgeIllustration
+import com.example.gamelets.sillyface.SillyFaceGameletScreen
 import com.example.gamelets.stickers.StickerBadgeIllustration
 import com.example.gamelets.stickers.StickerSceneGameletScreen
 import com.example.gamelets.wash.WashAndShineGameletScreen
@@ -81,6 +83,9 @@ import com.example.ui.theme.ToySkySoft
 import com.example.ui.theme.ToySun
 import com.example.ui.theme.ToySunDeep
 import com.example.ui.theme.ToySunSoft
+import com.example.ui.theme.ToyTangerine
+import com.example.ui.theme.ToyTangerineDeep
+import com.example.ui.theme.ToyTangerineSoft
 import com.example.ui.theme.ToyTeal
 import com.example.ui.theme.ToyTealDeep
 import com.example.ui.theme.ToyTealSoft
@@ -262,6 +267,16 @@ object GameletRegistry {
             softBgColor = ToyAquaSoft,
             badgeContent = { mod -> WashBadgeIllustration(mod) },
             content = { audio -> WashAndShineGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "sillyface",
+            titleRes = R.string.gamelet_sillyface_title,
+            subtitleRes = R.string.gamelet_sillyface_subtitle,
+            primaryColor = ToyTangerine,
+            shadowColor = ToyTangerineDeep,
+            softBgColor = ToyTangerineSoft,
+            badgeContent = { mod -> SillyFaceBadgeIllustration(mod) },
+            content = { audio -> SillyFaceGameletScreen(audio = audio) },
         ),
     )
 
