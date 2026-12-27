@@ -25,6 +25,8 @@ import com.example.gamelets.drums.DrumBandBadgeIllustration
 import com.example.gamelets.drums.DrumBandGameletScreen
 import com.example.gamelets.feedfriend.FeedFriendBadgeIllustration
 import com.example.gamelets.feedfriend.FeedFriendGameletScreen
+import com.example.gamelets.fireflies.FireflyLanternBadgeIllustration
+import com.example.gamelets.fireflies.FireflyLanternGameletScreen
 import com.example.gamelets.garden.GardenBadgeIllustration
 import com.example.gamelets.garden.GardenGameletScreen
 import com.example.gamelets.learn.AnimalIllustration
@@ -104,6 +106,9 @@ import com.example.ui.theme.ToyTangerineSoft
 import com.example.ui.theme.ToyTeal
 import com.example.ui.theme.ToyTealDeep
 import com.example.ui.theme.ToyTealSoft
+import com.example.ui.theme.ToyTwilight
+import com.example.ui.theme.ToyTwilightDeep
+import com.example.ui.theme.ToyTwilightSoft
 import com.example.ui.theme.ToyViolet
 import com.example.ui.theme.ToyVioletDeep
 import com.example.ui.theme.ToyVioletSoft
@@ -342,6 +347,17 @@ object GameletRegistry {
             contentColor = InkNavy,
             badgeContent = { mod -> BusyBoardBadgeIllustration(mod) },
             content = { audio -> BusyBoardGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "fireflies",
+            category = GameletCategory.MUSIC_SENSORY,
+            titleRes = R.string.gamelet_fireflies_title,
+            subtitleRes = R.string.gamelet_fireflies_subtitle,
+            primaryColor = ToyTwilight,
+            shadowColor = ToyTwilightDeep,
+            softBgColor = ToyTwilightSoft,
+            badgeContent = { mod -> FireflyLanternBadgeIllustration(mod) },
+            content = { audio -> FireflyLanternGameletScreen(audio = audio) },
         ),
     )
 

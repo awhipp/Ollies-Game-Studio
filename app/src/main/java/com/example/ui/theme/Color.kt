@@ -90,5 +90,9 @@ val ToyHoney = Color(0xFFF5B027)
 val ToyHoneyDeep = Color(0xFFC68308)
 val ToyHoneySoft = Color(0xFFFFF4D6)
 
+val ToyTwilight = Color(0xFF3A4E8C)
+val ToyTwilightDeep = Color(0xFF263566)
+val ToyTwilightSoft = Color(0xFFE3E8F7)
+
 val ToyCharcoal = Color(0xFF2E3440)
 val ToyCharcoalDeep = Color(0xFF1A1E26)
