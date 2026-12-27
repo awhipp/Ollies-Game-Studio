@@ -35,6 +35,12 @@
     <string name="gamelet_xylophone_subtitle">Tap &amp; slide rainbow bars to make music</string>
     <string name="gamelet_peekaboo_title">Peek-a-Boo Doors</string>
     <string name="gamelet_peekaboo_subtitle">Tap hiding spots to find animal friends</string>
+    <string name="gamelet_bubbles_title">Bubble Pop</string>
+    <string name="gamelet_bubbles_subtitle">Tap floating bubbles to pop them</string>
+    <string name="gamelet_blocks_title">Block Tower</string>
+    <string name="gamelet_blocks_subtitle">Stack colorful blocks &amp; crash!</string>
+    <string name="gamelet_countingjar_title">Counting Jar</string>
+    <string name="gamelet_countingjar_subtitle">Drop &amp; count 1 to 10</string>
 
     <!-- Coloring Studio strings -->
     <string name="coloring_undo">Undo</string>
@@ -85,6 +91,18 @@
     <string name="shape_oval">Oval</string>
     <string name="shape_diamond">Diamond</string>
 
+    <!-- Shared spoken number words (1-10) -->
+    <string name="number_1">One</string>
+    <string name="number_2">Two</string>
+    <string name="number_3">Three</string>
+    <string name="number_4">Four</string>
+    <string name="number_5">Five</string>
+    <string name="number_6">Six</string>
+    <string name="number_7">Seven</string>
+    <string name="number_8">Eight</string>
+    <string name="number_9">Nine</string>
+    <string name="number_10">Ten</string>
+
     <!-- Rainbow Xylophone strings -->
     <string name="xylophone_bar_description">%1$s note bar</string>
 
@@ -94,4 +112,29 @@
     <string name="peekaboo_reveal_announcement">Peek-a-boo! %1$s!</string>
     <string name="peekaboo_door_closed_description">Closed hiding spot %1$d. Tap to open!</string>
     <string name="peekaboo_door_open_description">%1$s peeking out. Tap to hear again!</string>
+
+    <!-- Bubble Pop strings -->
+    <string name="bubbles_playfield_description">Bubble pop playfield. Tap floating bubbles to pop them!</string>
+    <string name="bubbles_big_pop_announcement">Big pop!</string>
+
+    <!-- Block Tower strings -->
+    <string name="blocks_add_button">Add Block</string>
+    <string name="blocks_crash_button">Crash!</string>
+    <string name="blocks_crash_announcement">Crash!</string>
+    <string name="blocks_full_announcement">So tall!</string>
+    <string name="blocks_build_area_description">Block tower playfield. Tap to stack a block or swipe to crash!</string>
+    <string name="blocks_count_description">%1$d blocks stacked</string>
+
+    <!-- Counting Jar strings -->
+    <string name="countingjar_dump_button">Dump!</string>
+    <string name="countingjar_dump_announcement">Dump!</string>
+    <string name="countingjar_theme_stars">Stars</string>
+    <string name="countingjar_theme_marbles">Marbles</string>
+    <string name="countingjar_theme_ducks">Ducks</string>
+    <string name="countingjar_item_star">star</string>
+    <string name="countingjar_item_marble">marble</string>
+    <string name="countingjar_item_duck">duck</string>
+    <string name="countingjar_full_announcement">Ten! Yay!</string>
+    <string name="countingjar_drop_zone_description">Counting jar. Tap to drop a %1$s!</string>
+    <string name="countingjar_counter_description">Count: %1$d of 10</string>
 </resources>

@@ -21,14 +21,17 @@ enum class SoundEffect {
     UNLOCK,
     CLEAR_PAGE,
     UNDO,
+    BLOCK_DROP,
+    TOWER_CRASH,
 }
 
 /**
  * Generates warm, toddler-friendly marimba and playful chime effects in memory
  * using PCM synthesis. Works 100% offline with zero external audio assets.
  *
- * Uses an 8-slot reusable MODE_STATIC AudioTrack cache for pentatonic notes so
- * rapid xylophone glissandos and multi-touch never leak or exhaust mixer slots.
+ * Uses a 10-slot reusable MODE_STATIC AudioTrack cache for pentatonic notes so
+ * rapid xylophone glissandos, 1–10 counting chimes, and multi-touch never leak
+ * or exhaust mixer slots.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayfulSoundSynth {
@@ -36,7 +39,7 @@ class PlayfulSoundSynth {
     private val noteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(2))
     private val effectScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(MAX_CONCURRENT_EFFECTS))
 
-    // C-major pentatonic scale (C5, D5, E5, G5, A5, C6, D6, E6)
+    // C-major pentatonic scale (C5, D5, E5, G5, A5, C6, D6, E6, G6, A6)
     private val pentatonicHz = doubleArrayOf(
         523.25,
         587.33,
@@ -46,6 +49,8 @@ class PlayfulSoundSynth {
         1046.50,
         1174.66,
         1318.51,
+        1567.98,
+        1760.00,
     )
 
     private val noteBuffers: Array<ShortArray> = Array(pentatonicHz.size) { index ->
@@ -101,6 +106,22 @@ class PlayfulSoundSynth {
                     endHz = 410.0,
                     durationMs = 95,
                     volume = 0.32,
+                )
+                SoundEffect.BLOCK_DROP -> synthesizePitchGlide(
+                    startHz = 220.0,
+                    endHz = 110.0,
+                    durationMs = 65,
+                    volume = 0.38,
+                )
+                SoundEffect.TOWER_CRASH -> synthesizeSequence(
+                    notes = listOf(
+                        523.25 to 55,
+                        392.00 to 55,
+                        329.63 to 60,
+                        261.63 to 70,
+                        196.00 to 95,
+                    ),
+                    volume = 0.38,
                 )
             }
             playOneShotPcm(pcm)
