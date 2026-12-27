@@ -39,6 +39,10 @@
     <string name="gamelet_blocks_subtitle">Drop colorful blocks &amp; crash!</string>
     <string name="gamelet_countingjar_title">Counting Jar</string>
     <string name="gamelet_countingjar_subtitle">Mix, drop &amp; count 1 to 10</string>
+    <string name="gamelet_popup_title">Pop-Up Toy</string>
+    <string name="gamelet_popup_subtitle">Crank &amp; pop surprise friends</string>
+    <string name="gamelet_garden_title">Garden Grow</string>
+    <string name="gamelet_garden_subtitle">Plant seeds, rain &amp; bloom</string>
 
     <!-- Coloring Studio strings -->
     <string name="coloring_undo">Undo</string>
@@ -110,7 +114,10 @@
 
     <!-- Bubble Pop strings -->
     <string name="bubbles_playfield_description">Bubble pop playfield. Tap floating bubbles to pop them!</string>
-    <string name="bubbles_count_description">Popped %1$d bubbles</string>
+    <plurals name="bubbles_count_description">
+        <item quantity="one">Popped 1 bubble</item>
+        <item quantity="other">Popped %1$d bubbles</item>
+    </plurals>
 
     <!-- Block Tower strings -->
     <string name="blocks_drop_button">Drop</string>
@@ -118,7 +125,10 @@
     <string name="blocks_crash_button">Crash!</string>
     <string name="blocks_next_label">Next</string>
     <string name="blocks_build_area_description">Block tower playfield. Drag to aim and lift or tap to drop a block, or swipe to crash!</string>
-    <string name="blocks_count_description">%1$d blocks on the mat</string>
+    <plurals name="blocks_count_description">
+        <item quantity="one">1 block on the mat</item>
+        <item quantity="other">%1$d blocks on the mat</item>
+    </plurals>
 
     <!-- Counting Jar strings -->
     <string name="countingjar_dump_button">Dump!</string>
@@ -130,4 +140,35 @@
     <string name="countingjar_item_duck">duck</string>
     <string name="countingjar_drop_zone_description">Counting jar. Tap to drop a %1$s!</string>
     <string name="countingjar_counter_description">Count: %1$d of 10</string>
+
+    <!-- Pop-Up Crank Toy strings -->
+    <string name="popup_tuck_in">Tuck Back In!</string>
+    <string name="popup_friend_dino">Dino</string>
+    <string name="popup_friend_star">Star</string>
+    <string name="popup_friend_owl">Owl</string>
+    <string name="popup_crank_description">Crank handle. Tap or spin to wind up the surprise box!</string>
+    <plurals name="popup_box_description">
+        <item quantity="one">Surprise box. %1$d of %2$d turn wound up.</item>
+        <item quantity="other">Surprise box. %1$d of %2$d turns wound up.</item>
+    </plurals>
+    <string name="popup_lid_open_description">Open surprise box lid. Tap to tuck the friend back in!</string>
+    <string name="popup_friend_description">%1$s popped out! Tap to bounce!</string>
+
+    <!-- Garden Grow strings -->
+    <string name="garden_tool_seed">Seed</string>
+    <string name="garden_tool_water">Rain</string>
+    <string name="garden_tool_sun">Sun</string>
+    <string name="garden_reset_button">Fresh Garden</string>
+    <string name="garden_plant_flower">Flower</string>
+    <string name="garden_plant_sunflower">Sunflower</string>
+    <string name="garden_plant_strawberry">Strawberry</string>
+    <string name="garden_plant_pumpkin">Pumpkin</string>
+    <string name="garden_plant_tulip">Tulip</string>
+    <string name="garden_tool_seed_description">Seed pouch. Tap to plant a seed in the next empty mound!</string>
+    <string name="garden_tool_water_description">Rain cloud. Tap to water the next seed!</string>
+    <string name="garden_tool_sun_description">Smiling sun. Tap to bloom the next sprout!</string>
+    <string name="garden_plot_empty_description">Empty soil mound %1$d. Tap to plant a seed!</string>
+    <string name="garden_plot_seeded_description">Planted seed in mound %1$d. Tap to add rain!</string>
+    <string name="garden_plot_sprouted_description">Little sprout in mound %1$d. Tap to add sunshine!</string>
+    <string name="garden_plot_bloomed_description">Bloomed %1$s in mound %2$d. Tap to hear it!</string>
 </resources>

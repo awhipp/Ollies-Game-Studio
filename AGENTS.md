@@ -37,13 +37,13 @@ Keep these non-negotiable guardrails intact for every change:
 | `app/src/main/java/com/example/ui/OlliesStudioApp.kt` | Top-level state wiring, `StudioSettingsDialog` host, and `AnimatedContent` transition between hub and active gamelet stage (SFX-only open/lock/unlock). |
 | `app/src/main/java/com/example/ui/StudioPreferences.kt` | Offline `SharedPreferences` persistence store for `soundEffectsEnabled` and `voiceMode` (zero permissions). |
 | `app/src/main/java/com/example/ui/StudioViewModel.kt` | `StudioUiState` (`activeGameletId`, `isLocked`, `soundEffectsEnabled`, `voiceMode`) and state transitions with optional persistence store. |
-| `app/src/main/java/com/example/ui/hub/StudioHubScreen.kt` | Symmetrical 3-column (`3×3`) `LazyVerticalGrid` hub fitting all 9 gamelets cleanly on 1280×800 landscape tablets and subtle parent Settings button. |
+| `app/src/main/java/com/example/ui/hub/StudioHubScreen.kt` | Compact 3-column (`3×4`) `LazyVerticalGrid` hub fitting all 11 gamelets cleanly on 1280×800 landscape tablets and subtle parent Settings button. |
 | `app/src/main/java/com/example/ui/stage/GameletStageFrame.kt` | Shared wrapper for every gamelet: single persistent `68.dp` header bar, 3s hold-to-lock / hold-to-unlock, locked `BackHandler` swallow. |
 | `app/src/main/java/com/example/ui/components/StudioSettingsDialog.kt` | Parent Settings pop-up: Sounds toggle, Voice mode cycle, app version, and external GitHub Releases link. |
 | `app/src/main/java/com/example/ui/components/ToyComponents.kt` | Shared tactile UI primitives (`ToyBlockCard`, `ToyPillButton`, `holdToConfirm`, `HoldToLockButton`, `HoldToUnlockButton`, `SettingsIconButton`, `SparkleBurstOverlay`). |
 | `app/src/main/java/com/example/ui/theme/` | Sunny Storybook Toybox palette (`Color.kt`), Material 3 theme (`Theme.kt`), `FredokaFontFamily` / `NunitoFontFamily` (`Type.kt`). |
 | `app/src/main/java/com/example/audio/StudioAudioEngine.kt` | Toddler-paced `TextToSpeech` controller (`QUEUE_FLUSH` for rapid taps) paired with synthesized chimes and animal sounds. |
-| `app/src/main/java/com/example/audio/PlayfulSoundSynth.kt` | Offline PCM marimba and playful chime synthesizer with cached pentatonic note slots and cached static `AudioTrack` slots for frequent SFX (`POP`, `BLOCK_DROP`, `UNDO`, `SPARKLE`). |
+| `app/src/main/java/com/example/audio/PlayfulSoundSynth.kt` | Offline PCM marimba and playful chime synthesizer with cached pentatonic note slots and cached static `AudioTrack` slots for frequent SFX (`POP`, `BLOCK_DROP`, `UNDO`, `SPARKLE`, `BOING`, `WATER_SPRINKLE`). |
 | `app/src/main/java/com/example/audio/AnimalSoundSynth.kt` | Offline PCM animal sound synthesizer behind `AnimalSoundBackend` (swappable for CC0 `SoundPool` clips). |
 | `app/src/main/java/com/example/gamelets/GameletContract.kt` | Plugin interfaces: `GameletDefinition`, `GameletAudioCallbacks`, `LearningCardItem`. |
 | `app/src/main/java/com/example/gamelets/GameletRegistry.kt` | Central registry (`allGamelets`) automatically consumed by the hub and stage frame. |
@@ -56,6 +56,8 @@ Keep these non-negotiable guardrails intact for every change:
 | `app/src/main/java/com/example/gamelets/bubbles/` | Bubble Pop sensory play screen (prominent high-contrast bubbles, endless counting + badge, giant split), simulation state, and hub badge. |
 | `app/src/main/java/com/example/gamelets/blocks/` | Block Tower screen, `BlockTowerPhysics.kt` pure-Kotlin 2D rigid-body engine (convex SAT + 2-point clipping + Tetris compound shapes), dropper/Next preview state, and hub badge. |
 | `app/src/main/java/com/example/gamelets/countingjar/` | Counting Jar 1–10 screen, pure-Kotlin circle physics + tilted pouring + per-item mix-and-match (`Stars`/`Marbles`/`Ducks`), and hub badge. |
+| `app/src/main/java/com/example/gamelets/popup/` | Pop-Up Crank Toy screen (tap/spin crank buildup, ascending pentatonic melody, `BOING` reveal reusing animals + Dino/Star/Owl, SFX-only Tuck Back In!), pure-Kotlin state/drag tracker, and vector art. |
+| `app/src/main/java/com/example/gamelets/garden/` | Garden Grow screen (5 soil mounds, Seed → Rain → Sun → Bloom via direct taps or tool cards, rising pentatonic chimes, SFX-only Fresh Garden), pure-Kotlin stage state machine, and vector art. |
 | `app/src/main/res/values/strings.xml` | All user-facing and spoken labels. |
 | `app/src/test/` | JVM unit tests, Robolectric Compose UI tests (`robolectric.properties` pins `sdk=36`), and shared `TestDoubles.kt`. |
 | `gradle/libs.versions.toml` | Centralized dependency and plugin version catalog. |

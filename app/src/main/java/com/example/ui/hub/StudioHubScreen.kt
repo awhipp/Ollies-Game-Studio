@@ -94,13 +94,13 @@ fun StudioHubScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 24.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = 24.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             StudioHubHeader(onOpenSettings = onOpenSettings)
 
-            // Symmetrical 3-column landscape tablet grid: displays all 9 gamelets
-            // cleanly in 3x3 rows without an orphan card or scrolling on 1280x800.
+            // Compact 3-column landscape tablet grid: displays all 11 gamelets
+            // cleanly in 3x4 rows without scrolling on 1280x800 tablets.
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 modifier = Modifier
@@ -108,8 +108,8 @@ fun StudioHubScreen(
                     .weight(1f)
                     .testTag("gamelet_hub_grid"),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 4.dp),
             ) {
                 items(
                     items = gamelets,
@@ -150,7 +150,7 @@ private fun StudioHubHeader(
                 color = WarmSandSurface,
                 border = BorderStroke(3.dp, ToySun),
                 shadowElevation = 4.dp,
-                modifier = Modifier.size(72.dp),
+                modifier = Modifier.size(64.dp),
             ) {
                 AsyncImage(
                     model = R.drawable.img_ollie_mascot_1798325505246,
@@ -198,26 +198,26 @@ private fun GameletHubCard(
         backgroundColor = gamelet.primaryColor,
         shadowColor = gamelet.shadowColor,
         onClick = onOpen,
-        cornerRadius = 28.dp,
-        depth = 8.dp,
+        cornerRadius = 26.dp,
+        depth = 7.dp,
         testTag = "gamelet_card_${gamelet.id}",
         modifier = Modifier
             .fillMaxWidth()
-            .height(176.dp),
+            .height(158.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // Illustrated emblem container
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = PaperWhite.copy(alpha = 0.94f),
                 border = BorderStroke(2.5.dp, Color.White),
-                modifier = Modifier.size(104.dp),
+                modifier = Modifier.size(96.dp),
             ) {
                 Box(
                     modifier = Modifier

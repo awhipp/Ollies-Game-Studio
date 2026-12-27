@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -59,6 +60,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -137,7 +139,7 @@ fun BlockTowerGameletScreen(
 
     var state by remember { mutableStateOf(createInitialBlockTowerState()) }
     var playfieldSize by remember { mutableStateOf(IntSize.Zero) }
-    var lastClackTimeMs by remember { mutableStateOf(0L) }
+    var lastClackTimeMs by remember { mutableLongStateOf(0L) }
 
     val handleDrop by rememberUpdatedState<() -> Unit> {
         val result = dropPendingBlock(state)
@@ -200,7 +202,11 @@ fun BlockTowerGameletScreen(
     )
 
     val playfieldDesc = stringResource(R.string.blocks_build_area_description)
-    val countDesc = stringResource(R.string.blocks_count_description, visibleCount)
+    val countDesc = pluralStringResource(
+        R.plurals.blocks_count_description,
+        visibleCount,
+        visibleCount,
+    )
     val hasBlocks = visibleCount > 0
     val burstTrigger = state.celebrationTrigger + state.crashTrigger
 

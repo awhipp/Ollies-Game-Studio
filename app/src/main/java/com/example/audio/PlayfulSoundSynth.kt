@@ -23,6 +23,8 @@ enum class SoundEffect {
     UNDO,
     BLOCK_DROP,
     TOWER_CRASH,
+    BOING,
+    WATER_SPRINKLE,
 }
 
 /**
@@ -58,6 +60,8 @@ class PlayfulSoundSynth {
         SoundEffect.BLOCK_DROP,
         SoundEffect.UNDO,
         SoundEffect.SPARKLE,
+        SoundEffect.BOING,
+        SoundEffect.WATER_SPRINKLE,
     )
     private val effectBuffers: Map<SoundEffect, ShortArray> = SoundEffect.entries.associateWith { effect ->
         synthesizeEffectPcm(effect)
@@ -145,6 +149,13 @@ class PlayfulSoundSynth {
                 196.00 to 95,
             ),
             volume = 0.38,
+        )
+        SoundEffect.BOING -> synthesizeBoing(
+            durationMs = 320,
+            volume = 0.36,
+        )
+        SoundEffect.WATER_SPRINKLE -> synthesizeWaterSprinkle(
+            volume = 0.32,
         )
     }
 
@@ -283,6 +294,57 @@ class PlayfulSoundSynth {
         for (part in parts) {
             part.copyInto(out, offset)
             offset += part.size
+        }
+        return out
+    }
+
+    private fun synthesizeBoing(
+        durationMs: Int,
+        volume: Double,
+    ): ShortArray {
+        val sampleCount = (SAMPLE_RATE * durationMs) / 1000
+        val samples = ShortArray(sampleCount)
+        var phase = 0.0
+        for (i in 0 until sampleCount) {
+            val progress = i.toDouble() / sampleCount.coerceAtLeast(1)
+            val t = i.toDouble() / SAMPLE_RATE
+            val baseFreq = 190.0 + 330.0 * (1.0 - exp(-progress * 5.2))
+            val wobble = 1.0 + 0.24 * sin(2.0 * PI * 15.5 * t) * exp(-progress * 2.8)
+            val freq = (baseFreq * wobble).coerceAtLeast(110.0)
+            phase += 2.0 * PI * freq / SAMPLE_RATE
+            val attack = (i / (SAMPLE_RATE * 0.008)).coerceAtMost(1.0)
+            val release = ((sampleCount - i) / (SAMPLE_RATE * 0.045)).coerceIn(0.0, 1.0)
+            val decay = exp(-progress * 2.0)
+            val tone = sin(phase) + 0.20 * sin(phase * 2.0) * exp(-progress * 3.5)
+            val value = tone * attack * release * decay * volume
+            samples[i] = (value * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return samples
+    }
+
+    private fun synthesizeWaterSprinkle(
+        volume: Double,
+    ): ShortArray {
+        val droplets = listOf(
+            Triple(620.0, 920.0, 42),
+            Triple(740.0, 1080.0, 42),
+            Triple(680.0, 980.0, 42),
+            Triple(820.0, 1220.0, 48),
+        )
+        val gapSamples = (SAMPLE_RATE * 22) / 1000
+        val parts = droplets.map { (startHz, endHz, durMs) ->
+            synthesizePitchGlide(startHz, endHz, durMs, volume)
+        }
+        val total = parts.sumOf { it.size } + gapSamples * (parts.size - 1)
+        val out = ShortArray(total)
+        var offset = 0
+        parts.forEachIndexed { index, part ->
+            part.copyInto(out, offset)
+            offset += part.size
+            if (index < parts.lastIndex) {
+                offset += gapSamples
+            }
         }
         return out
     }
