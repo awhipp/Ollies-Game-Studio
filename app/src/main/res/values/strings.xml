@@ -330,4 +330,15 @@
         <item quantity="one">Caught 1 firefly</item>
         <item quantity="other">Caught %1$d fireflies</item>
     </plurals>
+
+    <!-- Lilypad Hop strings -->
+    <string name="gamelet_lilypadhop_title">Lilypad Hop</string>
+    <string name="gamelet_lilypadhop_subtitle">Hop across glowing pond lilypads</string>
+    <string name="lilypadhop_pad_description">Lilypad %1$d. Tap for ripples and a musical note!</string>
+    <string name="lilypadhop_pad_next_description">Glowing next lilypad %1$d. Tap to hop the frog here!</string>
+    <string name="lilypadhop_frog_description">Friendly frog. Tap to hop to the next lilypad!</string>
+    <string name="lilypadhop_scenery_duck_description">Pond duck. Tap to bounce and play a chime!</string>
+    <string name="lilypadhop_scenery_dragonfly_description">Dragonfly. Tap for a high chime!</string>
+    <string name="lilypadhop_scenery_cattails_description">Cattails. Tap for a soft chime!</string>
+    <string name="lilypadhop_scenery_cloud_description">Smiling cloud. Tap for water sparkles!</string>
 </resources>
