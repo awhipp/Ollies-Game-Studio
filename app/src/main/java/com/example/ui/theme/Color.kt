@@ -118,5 +118,9 @@ val ToyMagenta = Color(0xFFAD1580)
 val ToyMagentaDeep = Color(0xFF7A0A59)
 val ToyMagentaSoft = Color(0xFFFBE3F3)
 
+val ToySlate = Color(0xFF4A6572)
+val ToySlateDeep = Color(0xFF2F4550)
+val ToySlateSoft = Color(0xFFE4EDF1)
+
 val ToyCharcoal = Color(0xFF2E3440)
 val ToyCharcoalDeep = Color(0xFF1A1E26)

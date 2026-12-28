@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import com.example.R
 import com.example.gamelets.abcsoundboard.AbcSoundboardBadgeIllustration
 import com.example.gamelets.abcsoundboard.AbcSoundboardGameletScreen
+import com.example.gamelets.abcsoup.AbcSoupBadgeIllustration
+import com.example.gamelets.abcsoup.AbcSoupGameletScreen
 import com.example.gamelets.blocks.BlockTowerBadgeIllustration
 import com.example.gamelets.blocks.BlockTowerGameletScreen
 import com.example.gamelets.bubbles.BubblePopBadgeIllustration
@@ -127,6 +129,9 @@ import com.example.ui.theme.ToyRaspberrySoft
 import com.example.ui.theme.ToySky
 import com.example.ui.theme.ToySkyDeep
 import com.example.ui.theme.ToySkySoft
+import com.example.ui.theme.ToySlate
+import com.example.ui.theme.ToySlateDeep
+import com.example.ui.theme.ToySlateSoft
 import com.example.ui.theme.ToySun
 import com.example.ui.theme.ToySunDeep
 import com.example.ui.theme.ToySunSoft
@@ -455,6 +460,17 @@ object GameletRegistry {
             softBgColor = ToyMagentaSoft,
             badgeContent = { mod -> LetterTraceBadgeIllustration(mod) },
             content = { audio -> LetterTraceGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "abcsoup",
+            category = GameletCategory.PLAY_SURPRISE,
+            titleRes = R.string.gamelet_abcsoup_title,
+            subtitleRes = R.string.gamelet_abcsoup_subtitle,
+            primaryColor = ToySlate,
+            shadowColor = ToySlateDeep,
+            softBgColor = ToySlateSoft,
+            badgeContent = { mod -> AbcSoupBadgeIllustration(mod) },
+            content = { audio -> AbcSoupGameletScreen(audio = audio) },
         ),
     )
 
