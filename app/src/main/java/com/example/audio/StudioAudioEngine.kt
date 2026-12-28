@@ -27,6 +27,14 @@ enum class VoiceMode {
     }
 }
 
+/** The sound that follows a spoken item. */
+sealed interface ItemSound {
+    /** An id known to the single-slot animal sound player, animals and object sounds alike. */
+    data class Animal(val id: String) : ItemSound
+    data class Effect(val effect: SoundEffect) : ItemSound
+    data object MarimbaRiff : ItemSound
+}
+
 internal interface TtsBackend {
     fun configureDefaults()
     fun activeLocale(): Locale = Locale.US
@@ -229,6 +237,7 @@ class StudioAudioEngine internal constructor(
             field = value
             if (!value) {
                 cancelPendingAnimalSound()
+                riffJob?.cancel()
             }
         }
 
@@ -246,7 +255,8 @@ class StudioAudioEngine internal constructor(
 
     private var pendingSpeechJob: Job? = null
     private var pendingAnimalSoundJob: Job? = null
-    private var pendingAnimalUtterance: Pair<String, String>? = null
+    private var pendingAnimalUtterance: Pair<String, ItemSound>? = null
+    private var riffJob: Job? = null
 
     private var tts: TtsBackend? = null
 
@@ -325,30 +335,52 @@ class StudioAudioEngine internal constructor(
      * animal sound from earlier taps so rapid toddler tapping never piles up.
      */
     fun speakAnimal(animalId: String, text: String) {
+        speakItemWithSound(text, ItemSound.Animal(animalId))
+    }
+
+    /** [speakAnimal] generalized to any [ItemSound]: speech first, then the sound. */
+    fun speakItemWithSound(text: String, sound: ItemSound) {
         cancelPendingAudio()
         when {
             voiceMode == VoiceMode.OFF -> {
                 if (soundEffectsEnabled) {
-                    onPlayAnimalSound(animalId)
+                    playItemSound(sound)
                 }
             }
             !soundEffectsEnabled -> {
                 speakNow(text)
             }
             !isTtsReady -> {
-                onPlayAnimalSound(animalId)
+                playItemSound(sound)
             }
             else -> {
                 val utteranceId = speakNow(text)
                 if (utteranceId == null) {
-                    onPlayAnimalSound(animalId)
+                    playItemSound(sound)
                     return
                 }
                 synchronized(animalLock) {
-                    pendingAnimalUtterance = utteranceId to animalId
+                    pendingAnimalUtterance = utteranceId to sound
                     pendingAnimalSoundJob = scope.launch {
                         delay(ANIMAL_SOUND_FALLBACK_MS)
                         triggerPendingAnimalSound(utteranceId)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun playItemSound(sound: ItemSound) {
+        when (sound) {
+            is ItemSound.Animal -> onPlayAnimalSound(sound.id)
+            is ItemSound.Effect -> onPlayEffect(sound.effect)
+            ItemSound.MarimbaRiff -> {
+                riffJob?.cancel()
+                riffJob = scope.launch {
+                    for (note in 0..4) {
+                        if (!soundEffectsEnabled) break
+                        onPlayMarimba(note)
+                        delay(RIFF_NOTE_GAP_MS)
                     }
                 }
             }
@@ -391,11 +423,12 @@ class StudioAudioEngine internal constructor(
 
     private fun cancelPendingAudio() {
         cancelPendingSpeech()
+        riffJob?.cancel()
         onStopAnimalSound()
     }
 
     private fun triggerPendingAnimalSound(utteranceId: String) {
-        val animalIdToPlay = synchronized(animalLock) {
+        val soundToPlay = synchronized(animalLock) {
             val pending = pendingAnimalUtterance ?: return
             if (pending.first != utteranceId) return
             pendingAnimalUtterance = null
@@ -404,7 +437,7 @@ class StudioAudioEngine internal constructor(
             pending.second
         }
         if (soundEffectsEnabled) {
-            onPlayAnimalSound(animalIdToPlay)
+            playItemSound(soundToPlay)
         }
     }
 
@@ -431,5 +464,6 @@ class StudioAudioEngine internal constructor(
         const val DEFAULT_SPEECH_RATE = 1.0f
         const val DEFAULT_SPEECH_PITCH = 1.0f
         const val ANIMAL_SOUND_FALLBACK_MS = 2000L
+        private const val RIFF_NOTE_GAP_MS = 110L
     }
 }

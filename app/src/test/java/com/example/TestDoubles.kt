@@ -2,6 +2,7 @@ package com.example
 
 import androidx.compose.ui.unit.DpRect
 import com.example.audio.DrumInstrument
+import com.example.audio.ItemSound
 import com.example.audio.SoundEffect
 import com.example.audio.StudioAudioEngine
 import com.example.audio.TtsBackend
@@ -27,6 +28,7 @@ internal class RecordingAudioCallbacks : GameletAudioCallbacks {
     val notes = mutableListOf<Int>()
     val spokenAnimals = mutableListOf<Pair<String, String>>()
     val drums = mutableListOf<DrumInstrument>()
+    val itemSounds = mutableListOf<Pair<String, ItemSound>>()
 
     override fun speakItem(text: String, noteIndex: Int) {
         spokenItems += text to noteIndex
@@ -50,6 +52,10 @@ internal class RecordingAudioCallbacks : GameletAudioCallbacks {
 
     override fun playDrum(instrument: DrumInstrument) {
         drums += instrument
+    }
+
+    override fun speakItemWithSound(text: String, sound: ItemSound) {
+        itemSounds += text to sound
     }
 }
 

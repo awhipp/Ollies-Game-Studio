@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.audio.DrumInstrument
+import com.example.audio.ItemSound
 import com.example.audio.SoundEffect
 import com.example.audio.StudioAudioEngine
 import com.example.audio.TtsBackend
@@ -213,6 +214,38 @@ class StudioAudioEngineTest {
         engine.soundEffectsEnabled = false
         engine.playNote(1)
         assertEquals(listOf(3, 7), notes)
+        engine.release()
+    }
+
+    @Test
+    fun speakItemWithSound_playsEffectAfterSpeech_andRiffStopsOnNextTap() = runTest {
+        val backend = FakeTtsBackend()
+        val notes = mutableListOf<Int>()
+        val effects = mutableListOf<SoundEffect>()
+        val engine = createEngine(backend, playedNotes = notes, playedEffects = effects)
+
+        engine.speakItemWithSound("A. Apple.", ItemSound.Effect(SoundEffect.CHOMP))
+        assertEquals(emptyList<SoundEffect>(), effects)
+        backend.finishUtterance(backend.spokenIds.single())
+        assertEquals(listOf(SoundEffect.CHOMP), effects)
+
+        engine.voiceMode = VoiceMode.OFF
+        engine.speakItemWithSound("X. Xylophone.", ItemSound.MarimbaRiff)
+        advanceTimeBy(150L)
+        runCurrent()
+        assertEquals(listOf(0, 1), notes)
+
+        engine.speakItemWithSound("A. Apple.", ItemSound.Effect(SoundEffect.CHOMP))
+        advanceTimeBy(2000L)
+        runCurrent()
+        assertEquals("A new tap cuts the riff short", listOf(0, 1), notes)
+        assertEquals(2, effects.size)
+
+        engine.soundEffectsEnabled = false
+        engine.speakItemWithSound("X. Xylophone.", ItemSound.MarimbaRiff)
+        advanceTimeBy(2000L)
+        runCurrent()
+        assertEquals(listOf(0, 1), notes)
         engine.release()
     }
 
