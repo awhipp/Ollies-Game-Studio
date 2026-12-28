@@ -1,6 +1,6 @@
 # Ollie's Game Studio
 
-An offline, ad-free, paywall-free Android tablet toybox I built for my toddler. Ollie's Game Studio brings **24 gentle mini-games ("gamelets")** into one landscape-locked home screen, protected by a 3-second hold-to-lock / hold-to-unlock **Parent Lock**.
+An offline, ad-free, paywall-free Android tablet toybox I built for my toddler. Ollie's Game Studio brings **27 gentle mini-games ("gamelets")** into one landscape-locked home screen, protected by a 3-second hold-to-lock / hold-to-unlock **Parent Lock**.
 
 **[Download the latest APK →](https://github.com/awhipp/Ollies-Game-Studio/releases/latest)** · *Android 7.0+ (optimized for landscape tablets)* · *Zero ads, zero internet permission, zero accounts*
 
@@ -44,12 +44,12 @@ I built Ollie's Game Studio because I wanted my toddler to have it — and to so
 
 ---
 
-## Explore All 24 Gamelets
+## Explore All 27 Gamelets
 
-The Studio Hub includes **24 gamelets** balanced evenly across **4 categories** (6 games each). Expand any category below to browse screenshots, what kids can do, and how audio behaves.
+The Studio Hub includes **27 gamelets** across **4 categories** (6–7 games each). Expand any category below to browse screenshots, what kids can do, and how audio behaves.
 
 <details>
-<summary><strong>Art (6 games)</strong> — Coloring, stickers, tap-to-fill, washing, silly faces &amp; pegboards</summary>
+<summary><strong>Art (7 games)</strong> — Coloring, stickers, tap-to-fill, washing, silly faces, pegboards &amp; letter tracing</summary>
 <br />
 <table>
   <tr>
@@ -94,11 +94,20 @@ The Studio Hub includes **24 gamelets** balanced evenly across **4 categories** 
       <sub>Audio: Speaks color on palette pick; SFX-only peg taps &amp; pattern buttons.</sub>
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/gamelet-lettertrace.png" alt="Rainbow Letter Trace screenshot showing a giant bubble letter A partly traced in rainbow ink, with a color dock, side buttons, and an A to Z strip" width="100%" /><br />
+      <strong>Rainbow Letter Trace</strong> — <em>Finger-paint big bubble letters</em><br />
+      Trace <em>A–Z</em> or <em>a–z</em> with 7 colors or rainbow ink. A start dot and arrow show where to begin; covering about 80% of the letter (and part of every stroke) earns a sparkle. Undo, Clear, Prev, Next, and a jump-to-letter strip.<br />
+      <sub>Audio: Speaks color on palette pick and the bare letter on strip pick or completion; SFX-only drawing and buttons.</sub>
+    </td>
+    <td width="50%" valign="top"></td>
+  </tr>
 </table>
 </details>
 
 <details>
-<summary><strong>Learn (6 games)</strong> — Animals, colors, shapes, endless counting, gardening &amp; shape matching</summary>
+<summary><strong>Learn (7 games)</strong> — Animals, colors, shapes, endless counting, gardening, shape matching &amp; the ABCs</summary>
 <br />
 <table>
   <tr>
@@ -142,6 +151,15 @@ The Studio Hub includes **24 gamelets** balanced evenly across **4 categories** 
       Drag or tap-then-tap chunky blocks (from 8 shapes) into 3 waiting cargo cars. Completed trains toot and roll off to bring a fresh load!<br />
       <sub>Audio: Bare shape name on pick/match; SFX-only engine toot &amp; departure.</sub>
     </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/gamelet-abcsoundboard.png" alt="ABC Soundboard screenshot showing 26 alphabetical letter tiles with pictures and a banner enlarging E for Elephant" width="100%" /><br />
+      <strong>ABC Soundboard</strong> — <em>Tap letters A to Z to hear them</em><br />
+      26 tiles in alphabetical rows (<em>A–I, J–R, S–Z</em>), each pairing <em>Aa</em> with a picture and its own sound, from <em>Apple</em> to <em>Zipper</em>.<br />
+      <sub>Audio: Bare &ldquo;letter. word.&rdquo; followed by that letter's sound; sound only when Voice is off.</sub>
+    </td>
+    <td width="50%" valign="top"></td>
   </tr>
 </table>
 </details>
@@ -196,7 +214,7 @@ The Studio Hub includes **24 gamelets** balanced evenly across **4 categories** 
 </details>
 
 <details>
-<summary><strong>Play &amp; Surprise (6 games)</strong> — Peek-a-boo, physics blocks, crank toy, mini town, dino feeding &amp; marble run</summary>
+<summary><strong>Play &amp; Surprise (7 games)</strong> — Peek-a-boo, physics blocks, crank toy, mini town, dino feeding, marble run &amp; alphabet soup</summary>
 <br />
 <table>
   <tr>
@@ -240,6 +258,15 @@ The Studio Hub includes **24 gamelets** balanced evenly across **4 categories** 
       Tabletop physics with a toggleable <em>Left / Right</em> diverter switch, colorful chime pegs, finish bell, and mix-and-match <em>Wood</em>, <em>Glass</em>, and <em>Star</em> marbles. Tap rolling marbles to make them hop!<br />
       <sub>Audio: Chime pegs &amp; finish bell SFX only (no voice).</sub>
     </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/gamelet-abcsoup.png" alt="Alphabet Soup screenshot showing round letter tiles floating in a soup pot below an A to Z strip with A, B and C found" width="100%" /><br />
+      <strong>Alphabet Soup</strong> — <em>Stir the pot &amp; scoop letters</em><br />
+      Drag to stir the swirling broth and tap letters to scoop them onto the <em>A–Z</em> strip. Finding all 26 brings a sparkle and <em>Stir Again!</em><br />
+      <sub>Audio: Bare letter name on scoop or strip tap; SFX-only stirring and buttons.</sub>
+    </td>
+    <td width="50%" valign="top"></td>
   </tr>
 </table>
 </details>
