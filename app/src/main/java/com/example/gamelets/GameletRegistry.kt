@@ -32,6 +32,8 @@ import com.example.gamelets.fireflies.FireflyLanternGameletScreen
 import com.example.gamelets.garden.GardenBadgeIllustration
 import com.example.gamelets.garden.GardenGameletScreen
 import com.example.gamelets.learn.AnimalIllustration
+import com.example.gamelets.lettertrace.LetterTraceBadgeIllustration
+import com.example.gamelets.lettertrace.LetterTraceGameletScreen
 import com.example.gamelets.learn.AnimalsGameletScreen
 import com.example.gamelets.learn.ColorsGameletScreen
 import com.example.gamelets.learn.PaintSplashIllustration
@@ -98,6 +100,9 @@ import com.example.ui.theme.ToyLilypadSoft
 import com.example.ui.theme.ToyLime
 import com.example.ui.theme.ToyLimeDeep
 import com.example.ui.theme.ToyLimeSoft
+import com.example.ui.theme.ToyMagenta
+import com.example.ui.theme.ToyMagentaDeep
+import com.example.ui.theme.ToyMagentaSoft
 import com.example.ui.theme.ToyMarigold
 import com.example.ui.theme.ToyMarigoldDeep
 import com.example.ui.theme.ToyMarigoldSoft
@@ -439,6 +444,17 @@ object GameletRegistry {
             softBgColor = ToyOliveSoft,
             badgeContent = { mod -> AbcSoundboardBadgeIllustration(mod) },
             content = { audio -> AbcSoundboardGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "lettertrace",
+            category = GameletCategory.ART,
+            titleRes = R.string.gamelet_lettertrace_title,
+            subtitleRes = R.string.gamelet_lettertrace_subtitle,
+            primaryColor = ToyMagenta,
+            shadowColor = ToyMagentaDeep,
+            softBgColor = ToyMagentaSoft,
+            badgeContent = { mod -> LetterTraceBadgeIllustration(mod) },
+            content = { audio -> LetterTraceGameletScreen(audio = audio) },
         ),
     )
 

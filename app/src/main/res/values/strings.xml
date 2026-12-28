@@ -404,4 +404,15 @@
     <string name="abc_word_xylophone">Xylophone</string>
     <string name="abc_word_yoyo">Yo-yo</string>
     <string name="abc_word_zipper">Zipper</string>
+
+    <string name="gamelet_lettertrace_title">Rainbow Letter Trace</string>
+    <string name="gamelet_lettertrace_subtitle">Finger-paint big bubble letters</string>
+    <string name="lettertrace_color_rainbow">Rainbow</string>
+    <string name="lettertrace_case_upper">ABC</string>
+    <string name="lettertrace_case_lower">abc</string>
+    <string name="lettertrace_prev">Prev</string>
+    <string name="lettertrace_next">Next</string>
+    <string name="lettertrace_undo">Undo</string>
+    <string name="lettertrace_clear">Clear</string>
+    <string name="lettertrace_canvas_description">Trace the letter %1$s with your finger</string>
 </resources>
