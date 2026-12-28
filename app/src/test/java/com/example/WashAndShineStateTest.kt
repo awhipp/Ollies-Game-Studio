@@ -1,6 +1,8 @@
 package com.example
 
+import com.example.gamelets.wash.DefaultWashSubjects
 import com.example.gamelets.wash.WASH_COMPLETION_THRESHOLD
+import com.example.gamelets.wash.advanceWashSubject
 import com.example.gamelets.wash.createInitialWashState
 import com.example.gamelets.wash.generateMessBlobs
 import com.example.gamelets.wash.mapWashPointerToNorm
@@ -102,6 +104,24 @@ class WashAndShineStateTest {
         assertFalse(replayed.isComplete)
         assertEquals(0, replayed.clearedCount)
         assertEquals(2, replayed.round)
+    }
+
+    @Test
+    fun advanceWashSubject_cyclesThroughAllSubjectsAndResetsMess() {
+        var state = createInitialWashState(subjectId = DefaultWashSubjects.first().id, random = Random(3))
+        state = state.copy(isComplete = true, blobs = state.blobs.map { it.copy(cleared = true) })
+
+        val seen = mutableListOf(state.activeSubjectId)
+        repeat(DefaultWashSubjects.size) { idx ->
+            state = advanceWashSubject(state, Random(10 + idx))
+            assertFalse(state.isComplete)
+            assertEquals(0, state.clearedCount)
+            assertEquals(idx + 1, state.round)
+            seen += state.activeSubjectId
+        }
+
+        val expectedOrder = DefaultWashSubjects.map { it.id } + DefaultWashSubjects.first().id
+        assertEquals(expectedOrder, seen)
     }
 
     @Test

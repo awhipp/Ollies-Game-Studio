@@ -1,8 +1,10 @@
 package com.example.gamelets.wash
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -17,6 +19,7 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -174,6 +177,16 @@ fun WashAndShineGameletScreen(
 
     val latestState by rememberUpdatedState(state)
     val latestStageSize by rememberUpdatedState(stageSize)
+
+    // Auto-advance sequentially to the next friend after a short celebration pause (SFX-only)
+    LaunchedEffect(state.isComplete, state.round) {
+        if (state.isComplete) {
+            delay(WASH_AUTO_ADVANCE_DELAY_MS)
+            poppingBlobs.clear()
+            state = advanceWashSubject(latestState)
+            audio.playEffect(SoundEffect.WATER_SPRINKLE)
+        }
+    }
     val spongeRadiusPx = with(density) { 26.dp.toPx() }
     val canvasDesc = stringResource(R.string.wash_canvas_description)
     val cleanPercent = (state.clearedFraction * 100f).roundToInt().coerceIn(0, 100)
@@ -302,6 +315,7 @@ fun WashAndShineGameletScreen(
 
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
+                            if (latestState.isComplete) return@awaitEachGesture
                             down.consume()
                             activeFingerPos = down.position
                             applyScrub(down.position)
@@ -322,10 +336,16 @@ fun WashAndShineGameletScreen(
                         .aspectRatio(1f),
                     contentAlignment = Alignment.Center,
                 ) {
-                    StickerArtwork(
-                        stickerId = state.activeSubject.id,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    Crossfade(
+                        targetState = state.activeSubjectId,
+                        animationSpec = tween(durationMillis = 300),
+                        label = "washSubjectCrossfade",
+                    ) { subjectId ->
+                        StickerArtwork(
+                            stickerId = subjectId,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
 
                 // Active mess layer + shrinking pop-out blobs + floating sponge cursor
@@ -413,6 +433,36 @@ fun WashAndShineGameletScreen(
                             )
                         }
                     }
+                }
+
+                // Prominent centered Play Again button while "All Clean!" is displayed
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = state.isComplete,
+                    enter = scaleIn(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                    ) + fadeIn(),
+                    exit = scaleOut() + fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 18.dp),
+                ) {
+                    ToyPillButton(
+                        text = stringResource(R.string.wash_play_again),
+                        onClick = {
+                            poppingBlobs.clear()
+                            state = playAgainWash(state)
+                            audio.playEffect(SoundEffect.WATER_SPRINKLE)
+                        },
+                        backgroundColor = ToySun,
+                        shadowColor = ToySunDeep,
+                        contentColor = InkNavy,
+                        icon = Icons.Rounded.Refresh,
+                        contentPadding = PaddingValues(horizontal = 32.dp, vertical = 14.dp),
+                        testTag = "wash_clean_play_again_button",
+                    )
                 }
             }
         }

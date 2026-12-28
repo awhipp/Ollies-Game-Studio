@@ -2,6 +2,7 @@ package com.example
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.audio.SoundEffect
 import com.example.gamelets.paintbycolor.PaintByColorGameletScreen
+import com.example.gamelets.wash.WASH_AUTO_ADVANCE_DELAY_MS
 import com.example.gamelets.wash.WashAndShineGameletScreen
 import com.example.ui.OlliesStudioApp
 import com.example.ui.StudioViewModel
@@ -181,8 +183,9 @@ class PaintAndWashUiTest {
 
         assertTrue(fakeAudio.effects.contains(SoundEffect.POP))
         assertTrue(fakeAudio.effects.contains(SoundEffect.SPARKLE))
-        // Animated "All Clean!" visual banner shows with zero extra spoken prompts
+        // Animated "All Clean!" visual banner and prominent Play Again button show with zero extra spoken prompts
         composeTestRule.onNodeWithTag("wash_clean_banner").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("wash_clean_play_again_button").assertIsDisplayed()
         assertEquals(promptsBeforeScrub, fakeAudio.spokenPrompts.size)
 
         // Play Again emits WATER_SPRINKLE with zero speech and hides banner
@@ -190,6 +193,111 @@ class PaintAndWashUiTest {
         composeTestRule.mainClock.advanceTimeBy(800L)
         assertTrue(fakeAudio.effects.contains(SoundEffect.WATER_SPRINKLE))
         assertEquals(promptsBeforeScrub, fakeAudio.spokenPrompts.size)
+        composeTestRule.onNodeWithTag("wash_clean_banner").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("wash_clean_play_again_button").assertDoesNotExist()
+    }
+
+    private fun scrubCanvasToClean() {
+        val node = composeTestRule.onNodeWithTag("wash_canvas")
+        for (row in 0..5) {
+            val yFrac = 0.14f + row * 0.14f
+            node.performTouchInput {
+                swipe(
+                    start = Offset(left + width * 0.12f, top + height * yFrac),
+                    end = Offset(left + width * 0.88f, top + height * yFrac),
+                    durationMillis = 120L,
+                )
+            }
+            composeTestRule.mainClock.advanceTimeBy(160L)
+        }
+        composeTestRule.mainClock.advanceTimeBy(500L)
+    }
+
+    @Test
+    fun wash_autoAdvancesToNextSubjectAfterDelay_withSfxOnly() {
+        val fakeAudio = RecordingAudioCallbacks()
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            OlliesStudioTheme {
+                WashAndShineGameletScreen(audio = fakeAudio)
+            }
+        }
+        composeTestRule.mainClock.advanceTimeBy(120L)
+
+        composeTestRule.onNodeWithTag("wash_subject_rocket").performClick()
+        composeTestRule.mainClock.advanceTimeBy(80L)
+        val promptsBefore = fakeAudio.spokenPrompts.size
+        val animalsBefore = fakeAudio.spokenAnimals.size
+
+        scrubCanvasToClean()
+        composeTestRule.onNodeWithTag("wash_clean_banner").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("wash_clean_play_again_button").assertIsDisplayed()
+
+        // Halfway through the delay, rocket is still celebrating
+        composeTestRule.mainClock.advanceTimeBy(1_500L)
+        composeTestRule.onNodeWithTag("wash_subject_rocket").assertIsSelected()
+        composeTestRule.onNodeWithTag("wash_clean_banner").assertIsDisplayed()
+
+        // After the full 3s delay, advances to whale with WATER_SPRINKLE and zero speech
+        composeTestRule.mainClock.advanceTimeBy(WASH_AUTO_ADVANCE_DELAY_MS)
+        composeTestRule.onNodeWithTag("wash_subject_whale").assertIsSelected()
+        composeTestRule.onNodeWithTag("wash_clean_banner").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("wash_clean_play_again_button").assertDoesNotExist()
+        assertTrue(fakeAudio.effects.contains(SoundEffect.WATER_SPRINKLE))
+        assertEquals(promptsBefore, fakeAudio.spokenPrompts.size)
+        assertEquals(animalsBefore, fakeAudio.spokenAnimals.size)
+    }
+
+    @Test
+    fun wash_prominentPlayAgainDuringPause_resetsCurrentAndCancelsAutoAdvance() {
+        val fakeAudio = RecordingAudioCallbacks()
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            OlliesStudioTheme {
+                WashAndShineGameletScreen(audio = fakeAudio)
+            }
+        }
+        composeTestRule.mainClock.advanceTimeBy(120L)
+
+        scrubCanvasToClean()
+        composeTestRule.onNodeWithTag("wash_subject_dog").assertIsSelected()
+        composeTestRule.onNodeWithTag("wash_clean_play_again_button").assertIsDisplayed()
+
+        val promptsBefore = fakeAudio.spokenPrompts.size
+        val animalsBefore = fakeAudio.spokenAnimals.size
+        composeTestRule.mainClock.advanceTimeBy(1_000L)
+        composeTestRule.onNodeWithTag("wash_clean_play_again_button").performClick()
+        composeTestRule.mainClock.advanceTimeBy(500L)
+
+        composeTestRule.onNodeWithTag("wash_clean_banner").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("wash_clean_play_again_button").assertDoesNotExist()
+        assertTrue(fakeAudio.effects.contains(SoundEffect.WATER_SPRINKLE))
+
+        // Wait past the original auto-advance window and confirm dog stays selected
+        composeTestRule.mainClock.advanceTimeBy(WASH_AUTO_ADVANCE_DELAY_MS + 500L)
+        composeTestRule.onNodeWithTag("wash_subject_dog").assertIsSelected()
+        assertEquals(promptsBefore, fakeAudio.spokenPrompts.size)
+        assertEquals(animalsBefore, fakeAudio.spokenAnimals.size)
+    }
+
+    @Test
+    fun wash_manualSubjectSwitchDuringPause_cancelsAutoAdvance() {
+        val fakeAudio = RecordingAudioCallbacks()
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            OlliesStudioTheme {
+                WashAndShineGameletScreen(audio = fakeAudio)
+            }
+        }
+        composeTestRule.mainClock.advanceTimeBy(120L)
+
+        scrubCanvasToClean()
+        composeTestRule.mainClock.advanceTimeBy(1_000L)
+
+        composeTestRule.onNodeWithTag("wash_subject_dino").performClick()
+        composeTestRule.mainClock.advanceTimeBy(WASH_AUTO_ADVANCE_DELAY_MS + 500L)
+
+        composeTestRule.onNodeWithTag("wash_subject_dino").assertIsSelected()
         composeTestRule.onNodeWithTag("wash_clean_banner").assertDoesNotExist()
     }
 }

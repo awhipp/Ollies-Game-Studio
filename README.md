@@ -76,7 +76,7 @@ The Studio Hub includes **24 gamelets** balanced evenly across **4 categories** 
     <td width="50%" valign="top">
       <img src="docs/screenshots/gamelet-wash.png" alt="Wash and Shine screenshot showing a friendly dino peeking out through mud spots with an 84 percent clean progress bar" width="100%" /><br />
       <strong>Wash &amp; Shine</strong> — <em>Scrub away mud &amp; bubbles</em><br />
-      Scrub or tap away mud, foam, or dust to reveal 5 hidden friends (<em>Dog, Duck, Dino, Rocket, Whale</em>). Auto-finishes at 85% with a sparkle <em>All Clean!</em> celebration.<br />
+      Scrub or tap away mud, foam, or dust to reveal 5 hidden friends (<em>Dog, Duck, Dino, Rocket, Whale</em>). Auto-finishes at 85% with a sparkle <em>All Clean!</em> celebration and prominent <em>Play Again</em> button, then advances to the next friend after 3 seconds.<br />
       <sub>Audio: Subject name/animal sound on pick; SFX-only scrubbing &amp; celebration.</sub>
     </td>
   </tr>
