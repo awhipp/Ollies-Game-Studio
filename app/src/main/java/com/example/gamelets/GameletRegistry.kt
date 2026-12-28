@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.example.R
+import com.example.gamelets.abcsoundboard.AbcSoundboardBadgeIllustration
+import com.example.gamelets.abcsoundboard.AbcSoundboardGameletScreen
 import com.example.gamelets.blocks.BlockTowerBadgeIllustration
 import com.example.gamelets.blocks.BlockTowerGameletScreen
 import com.example.gamelets.bubbles.BubblePopBadgeIllustration
@@ -102,6 +104,9 @@ import com.example.ui.theme.ToyMarigoldSoft
 import com.example.ui.theme.ToyMeadow
 import com.example.ui.theme.ToyMeadowDeep
 import com.example.ui.theme.ToyMeadowSoft
+import com.example.ui.theme.ToyOlive
+import com.example.ui.theme.ToyOliveDeep
+import com.example.ui.theme.ToyOliveSoft
 import com.example.ui.theme.ToyOrange
 import com.example.ui.theme.ToyOrangeDeep
 import com.example.ui.theme.ToyOrangeSoft
@@ -423,6 +428,17 @@ object GameletRegistry {
             softBgColor = ToyCedarSoft,
             badgeContent = { mod -> MarbleRunBadgeIllustration(mod) },
             content = { audio -> WoodenMarbleRunGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "abcsoundboard",
+            category = GameletCategory.LEARN,
+            titleRes = R.string.gamelet_abcsoundboard_title,
+            subtitleRes = R.string.gamelet_abcsoundboard_subtitle,
+            primaryColor = ToyOlive,
+            shadowColor = ToyOliveDeep,
+            softBgColor = ToyOliveSoft,
+            badgeContent = { mod -> AbcSoundboardBadgeIllustration(mod) },
+            content = { audio -> AbcSoundboardGameletScreen(audio = audio) },
         ),
     )
 

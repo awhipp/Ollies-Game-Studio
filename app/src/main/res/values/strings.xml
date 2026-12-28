@@ -387,4 +387,21 @@
         <item quantity="one">1 marble finished</item>
         <item quantity="other">%1$d marbles finished</item>
     </plurals>
+
+    <string name="gamelet_abcsoundboard_title">ABC Soundboard</string>
+    <string name="gamelet_abcsoundboard_subtitle">Tap letters A to Z to hear them</string>
+    <string name="abcsoundboard_banner_idle">A B C</string>
+    <string name="abcsoundboard_key_description">%1$s, %2$s</string>
+    <string name="abc_word_gears">Gears</string>
+    <string name="abc_word_igloo">Igloo</string>
+    <string name="abc_word_jar">Jar</string>
+    <string name="abc_word_keys">Keys</string>
+    <string name="abc_word_nest">Nest</string>
+    <string name="abc_word_pig">Pig</string>
+    <string name="abc_word_queen">Queen</string>
+    <string name="abc_word_umbrella">Umbrella</string>
+    <string name="abc_word_violin">Violin</string>
+    <string name="abc_word_xylophone">Xylophone</string>
+    <string name="abc_word_yoyo">Yo-yo</string>
+    <string name="abc_word_zipper">Zipper</string>
 </resources>
