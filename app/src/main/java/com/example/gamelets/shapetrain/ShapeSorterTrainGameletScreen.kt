@@ -7,7 +7,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +57,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -62,6 +66,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -91,6 +96,7 @@ import com.example.ui.theme.ToySkySoft
 import com.example.ui.theme.ToySun
 import com.example.ui.theme.ToyTeal
 import com.example.ui.theme.WarmSandSurface
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 private fun shapeLabelRes(shape: TrainShapeSpec): Int = when (shape) {
@@ -132,11 +138,41 @@ fun ShapeSorterTrainGameletScreen(
 
     var simState by remember { mutableStateOf(createInitialShapeTrainState()) }
     var celebrateTrigger by remember { mutableIntStateOf(0) }
+    var stageRootOffset by remember { mutableStateOf(Offset.Zero) }
     val slotBounds = remember { mutableStateMapOf<Int, Rect>() }
+    val trayCenters = remember { mutableStateMapOf<String, Offset>() }
     var activeDragBlockId by remember { mutableStateOf<String?>(null) }
-    var activeDragOffset by remember { mutableStateOf(Offset.Zero) }
+    var activeDragRootPos by remember { mutableStateOf<Offset?>(null) }
 
     val latestState by rememberUpdatedState(simState)
+    val dragSlopPx by rememberUpdatedState(with(density) { 10.dp.toPx() })
+    val dropInflationPx by rememberUpdatedState(with(density) { 28.dp.toPx() })
+    val floatingBlockSizeDp = 128.dp
+    val floatingBlockHalfPx = with(density) { (floatingBlockSizeDp / 2f).toPx() }
+
+    LaunchedEffect(simState.phase) {
+        if (simState.phase != TrainPhase.WAITING) {
+            activeDragBlockId = null
+            activeDragRootPos = null
+        }
+    }
+
+    val onSelectBlock by rememberUpdatedState<(String) -> Unit> { blockId ->
+        val live = latestState
+        val block = live.trayBlocks.firstOrNull { it.id == blockId && !it.placed }
+        if (live.phase == TrainPhase.WAITING && block != null) {
+            simState = selectTrayBlock(live, block.id)
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            audio.speakItem(resources.getString(shapeLabelRes(block.shape)), block.shape.noteIndex)
+        }
+    }
+
+    val onClearSelection by rememberUpdatedState<() -> Unit> {
+        val live = latestState
+        if (live.selectedBlockId != null) {
+            simState = live.copy(selectedBlockId = null)
+        }
+    }
 
     val handleSlotResult by rememberUpdatedState<(SlotAttemptResult, Boolean) -> Unit> { res, speakOnMatch ->
         simState = res.nextState
@@ -185,6 +221,7 @@ fun ShapeSorterTrainGameletScreen(
         modifier = modifier
             .fillMaxSize()
             .clipToBounds()
+            .onGloballyPositioned { coords -> stageRootOffset = coords.positionInRoot() }
             .testTag("shapetrain_playfield")
             .background(
                 Brush.verticalGradient(
@@ -276,52 +313,55 @@ fun ShapeSorterTrainGameletScreen(
                 ) {
                     // 3 cargo cars with shape cutouts
                     simState.slots.forEach { slot ->
-                        val shapeName = stringResource(shapeLabelRes(slot.shape))
-                        val slotDesc = if (slot.filled) {
-                            stringResource(R.string.shapetrain_slot_filled_description, shapeName)
-                        } else {
-                            stringResource(R.string.shapetrain_slot_open_description, shapeName)
-                        }
-                        val wobble = remember { Animatable(0f) }
-                        LaunchedEffect(simState.wrongBounceTrigger) {
-                            if (simState.wrongBounceTrigger > 0 && simState.lastWrongSlotIndex == slot.index) {
-                                wobble.snapTo(1f)
-                                wobble.animateTo(
-                                    0f,
-                                    spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
+                        key(slot.index) {
+                            val shapeName = stringResource(shapeLabelRes(slot.shape))
+                            val slotDesc = if (slot.filled) {
+                                stringResource(R.string.shapetrain_slot_filled_description, shapeName)
+                            } else {
+                                stringResource(R.string.shapetrain_slot_open_description, shapeName)
+                            }
+                            val wobble = remember { Animatable(0f) }
+                            LaunchedEffect(simState.wrongBounceTrigger) {
+                                if (simState.wrongBounceTrigger > 0 && simState.lastWrongSlotIndex == slot.index) {
+                                    wobble.snapTo(1f)
+                                    wobble.animateTo(
+                                        0f,
+                                        spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
+                                    )
+                                }
+                            }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(width = 146.dp, height = 142.dp)
+                                    .offset(y = (wobble.value * -10f).dp)
+                                    .testTag("shapetrain_slot_${slot.index}")
+                                    .onGloballyPositioned { coords ->
+                                        slotBounds[slot.index] = coords.boundsInRoot()
+                                    }
+                                    .semantics {
+                                        contentDescription = slotDesc
+                                        role = Role.Button
+                                    }
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = {
+                                            val live = latestState
+                                            if (live.selectedBlockId != null) {
+                                                val res = attemptPlaceBlock(live, slot.index)
+                                                handleSlotResult(res, false)
+                                            }
+                                        },
+                                    ),
+                            ) {
+                                CargoCarArtwork(
+                                    slot = slot,
+                                    isTargetHighlighted = (simState.selectedBlock != null || activeDragBlockId != null) && !slot.filled,
+                                    modifier = Modifier.fillMaxSize(),
                                 )
                             }
-                        }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(width = 146.dp, height = 142.dp)
-                                .offset(y = (wobble.value * -10f).dp)
-                                .testTag("shapetrain_slot_${slot.index}")
-                                .onGloballyPositioned { coords ->
-                                    slotBounds[slot.index] = coords.boundsInRoot()
-                                }
-                                .semantics {
-                                    contentDescription = slotDesc
-                                    role = Role.Button
-                                }
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = {
-                                        if (simState.selectedBlockId != null) {
-                                            val res = attemptPlaceBlock(simState, slot.index)
-                                            handleSlotResult(res, false)
-                                        }
-                                    },
-                                ),
-                        ) {
-                            CargoCarArtwork(
-                                slot = slot,
-                                isTargetHighlighted = simState.selectedBlock != null && !slot.filled,
-                                modifier = Modifier.fillMaxSize(),
-                            )
                         }
                     }
 
@@ -375,115 +415,177 @@ fun ShapeSorterTrainGameletScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     simState.trayBlocks.forEach { block ->
-                        val isSelected = simState.selectedBlockId == block.id
-                        val isDragging = activeDragBlockId == block.id
-                        val shapeName = stringResource(shapeLabelRes(block.shape))
-                        val blockDesc = stringResource(R.string.shapetrain_tray_description, shapeName)
-                        var trayCenterInRoot by remember { mutableStateOf(Offset.Zero) }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(116.dp)
-                                .offset {
-                                    if (isDragging) {
-                                        IntOffset(
-                                            activeDragOffset.x.roundToInt(),
-                                            activeDragOffset.y.roundToInt(),
-                                        )
-                                    } else {
-                                        IntOffset.Zero
+                        key(block.id) {
+                            val latestBlockId by rememberUpdatedState(block.id)
+                            val isSelected = simState.selectedBlockId == block.id
+                            val isDragging = activeDragBlockId == block.id
+                            val shapeName = stringResource(shapeLabelRes(block.shape))
+                            val blockDesc = stringResource(R.string.shapetrain_tray_description, shapeName)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(116.dp)
+                                    .scale(if (isSelected && !isDragging) 1.08f else 1f)
+                                    .alpha(
+                                        when {
+                                            block.placed -> 0.16f
+                                            isDragging -> 0.25f
+                                            else -> 1f
+                                        },
+                                    )
+                                    .onGloballyPositioned { coords ->
+                                        trayCenters[block.id] = coords.boundsInRoot().center
                                     }
-                                }
-                                .scale(
-                                    when {
-                                        isDragging -> 1.12f
-                                        isSelected -> 1.08f
-                                        else -> 1f
-                                    },
-                                )
-                                .alpha(if (block.placed) 0.16f else 1f)
-                                .onGloballyPositioned { coords ->
-                                    trayCenterInRoot = coords.boundsInRoot().center
-                                }
-                                .testTag("shapetrain_tray_${block.shape.id}")
-                                .semantics {
-                                    contentDescription = blockDesc
-                                    role = Role.Button
-                                }
-                                .clickable(
-                                    enabled = !block.placed && simState.phase == TrainPhase.WAITING,
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = {
-                                        simState = selectTrayBlock(simState, block.id)
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        audio.speakItem(shapeName, block.shape.noteIndex)
-                                    },
-                                )
-                                .pointerInput(block.id) {
-                                    detectDragGestures(
-                                        onDragStart = {
+                                    .testTag("shapetrain_tray_${block.shape.id}")
+                                    .semantics(mergeDescendants = true) {
+                                        contentDescription = blockDesc
+                                        role = Role.Button
+                                        onClick(label = blockDesc) {
                                             val live = latestState
-                                            if (live.phase == TrainPhase.WAITING && live.trayBlocks.any { it.id == block.id && !it.placed }) {
-                                                activeDragBlockId = block.id
-                                                activeDragOffset = Offset.Zero
+                                            if (live.phase == TrainPhase.WAITING &&
+                                                live.trayBlocks.any { it.id == latestBlockId && !it.placed }
+                                            ) {
+                                                onSelectBlock(latestBlockId)
+                                                true
+                                            } else {
+                                                false
                                             }
-                                        },
-                                        onDrag = { change, dragAmount ->
-                                            if (activeDragBlockId == block.id) {
-                                                change.consume()
-                                                activeDragOffset += dragAmount
+                                        }
+                                    }
+                                    .pointerInput(Unit) {
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown(requireUnconsumed = false)
+                                            val blockId = latestBlockId
+                                            val initial = latestState
+                                            if (initial.phase != TrainPhase.WAITING ||
+                                                activeDragBlockId != null ||
+                                                initial.trayBlocks.none { it.id == blockId && !it.placed }
+                                            ) {
+                                                return@awaitEachGesture
                                             }
-                                        },
-                                        onDragCancel = {
-                                            if (activeDragBlockId == block.id) {
-                                                activeDragBlockId = null
-                                                activeDragOffset = Offset.Zero
-                                            }
-                                        },
-                                        onDragEnd = {
-                                            if (activeDragBlockId == block.id) {
-                                                val dropCenter = trayCenterInRoot + activeDragOffset
-                                                val hitSlot = slotBounds.entries.firstOrNull { (_, rect) ->
-                                                    rect.inflate(36f).contains(dropCenter)
-                                                }?.key
-                                                activeDragBlockId = null
-                                                activeDragOffset = Offset.Zero
-                                                if (hitSlot != null) {
-                                                    val res = attemptPlaceBlock(latestState, hitSlot, block.id)
-                                                    handleSlotResult(res, true)
+                                            val centerRoot = trayCenters[blockId] ?: return@awaitEachGesture
+                                            var startedDrag = false
+                                            var lastPointerRoot = centerRoot
+
+                                            val finishedCleanly = drag(down.id) { change ->
+                                                val currentCenterRoot = trayCenters[blockId] ?: centerRoot
+                                                val displacement = hypot(
+                                                    change.position.x - down.position.x,
+                                                    change.position.y - down.position.y,
+                                                )
+                                                val pointerRoot = currentCenterRoot +
+                                                    (change.position - Offset(size.width / 2f, size.height / 2f))
+                                                if (!startedDrag && displacement > dragSlopPx) {
+                                                    startedDrag = true
+                                                    onClearSelection()
+                                                    activeDragBlockId = blockId
+                                                    activeDragRootPos = pointerRoot
+                                                    lastPointerRoot = pointerRoot
+                                                    change.consume()
+                                                } else if (startedDrag) {
+                                                    activeDragRootPos = pointerRoot
+                                                    lastPointerRoot = pointerRoot
+                                                    change.consume()
                                                 }
                                             }
-                                        },
-                                    )
-                                },
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(22.dp),
-                                color = if (isSelected) ToyMarigold.copy(alpha = 0.25f) else PaperWhite,
-                                border = BorderStroke(
-                                    width = if (isSelected) 4.dp else 3.dp,
-                                    color = if (isSelected) ToyMarigoldDeep else InkNavy,
-                                ),
-                                modifier = Modifier.fillMaxSize(),
+
+                                            if (startedDrag) {
+                                                val hitSlot = if (finishedCleanly && latestState.phase == TrainPhase.WAITING) {
+                                                    findDropSlotIndex(
+                                                        dropCenter = lastPointerRoot,
+                                                        slotBounds = slotBounds,
+                                                        inflatePx = dropInflationPx,
+                                                    )
+                                                } else {
+                                                    null
+                                                }
+                                                activeDragBlockId = null
+                                                activeDragRootPos = null
+                                                if (hitSlot != null) {
+                                                    val res = attemptPlaceBlock(latestState, hitSlot, blockId)
+                                                    handleSlotResult(res, true)
+                                                }
+                                            } else if (finishedCleanly) {
+                                                onSelectBlock(blockId)
+                                            }
+                                        }
+                                    },
                             ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(10.dp),
-                                ) {
-                                    ShapeIllustration(
-                                        shapeId = block.shape.id,
-                                        fillColor = shapeFillColor(block.shape),
-                                        outlineColor = InkNavy,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                }
+                                ShapeBlockCard(
+                                    shape = block.shape,
+                                    isSelected = isSelected && !isDragging,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
                             }
                         }
                     }
                 }
             }
+        }
+
+        // Floating dragged block overlay rendered above both tray and train cars (unclipped)
+        val draggedBlock = activeDragBlockId?.let { dragId ->
+            simState.trayBlocks.firstOrNull { it.id == dragId && !it.placed }
+        }
+        val dragRootPos = activeDragRootPos
+        if (draggedBlock != null && dragRootPos != null) {
+            val localPos = dragRootPos - stageRootOffset
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (localPos.x - floatingBlockHalfPx).roundToInt(),
+                            y = (localPos.y - floatingBlockHalfPx).roundToInt(),
+                        )
+                    }
+                    .size(floatingBlockSizeDp)
+                    .testTag("shapetrain_dragged_block"),
+            ) {
+                ShapeBlockCard(
+                    shape = draggedBlock.shape,
+                    isSelected = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+}
+
+private fun findDropSlotIndex(
+    dropCenter: Offset,
+    slotBounds: Map<Int, Rect>,
+    inflatePx: Float,
+): Int? = slotBounds.entries
+    .filter { (_, rect) -> rect.inflate(inflatePx).contains(dropCenter) }
+    .minByOrNull { (_, rect) -> (rect.center - dropCenter).getDistanceSquared() }
+    ?.key
+
+@Composable
+private fun ShapeBlockCard(
+    shape: TrainShapeSpec,
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = if (isSelected) ToyMarigold.copy(alpha = 0.25f) else PaperWhite,
+        border = BorderStroke(
+            width = if (isSelected) 4.dp else 3.dp,
+            color = if (isSelected) ToyMarigoldDeep else InkNavy,
+        ),
+        modifier = modifier,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(10.dp),
+        ) {
+            ShapeIllustration(
+                shapeId = shape.id,
+                fillColor = shapeFillColor(shape),
+                outlineColor = InkNavy,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }

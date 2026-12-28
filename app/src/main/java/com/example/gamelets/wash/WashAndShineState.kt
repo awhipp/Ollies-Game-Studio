@@ -5,6 +5,7 @@ import kotlin.random.Random
 
 const val WASH_COMPLETION_THRESHOLD: Float = 0.85f
 const val DEFAULT_SCRUB_RADIUS_NORM: Float = 0.095f
+const val WASH_AUTO_ADVANCE_DELAY_MS: Long = 3_000L
 
 enum class MessKind {
     MUD,
@@ -237,6 +238,19 @@ fun playAgainWash(
     isComplete = false,
     round = state.round + 1,
 )
+
+/**
+ * Advances sequentially to the next subject in [DefaultWashSubjects]
+ * (wrapping back to the first), resets mess blobs, and increments round.
+ */
+fun advanceWashSubject(
+    state: WashAndShineState,
+    random: Random = Random.Default,
+): WashAndShineState {
+    val currentIndex = DefaultWashSubjects.indexOfFirst { it.id == state.activeSubjectId }
+    val nextIndex = if (currentIndex >= 0) (currentIndex + 1) % DefaultWashSubjects.size else 0
+    return selectWashSubject(state, DefaultWashSubjects[nextIndex].id, random)
+}
 
 /**
  * Maps a pointer position inside the wash stage card to the centered square
