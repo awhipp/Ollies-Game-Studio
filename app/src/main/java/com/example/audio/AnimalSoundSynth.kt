@@ -41,7 +41,7 @@ internal fun synthesizeAnimalPcm(
     "elephant" -> synthElephantTrumpet(sampleRate)
     "frog" -> synthFrogRibbit(sampleRate)
     "monkey" -> synthMonkeyChatter(sampleRate)
-    else -> ShortArray(0)
+    else -> synthesizeObjectPcm(animalId, sampleRate)
 }
 
 private const val ANIMAL_SAMPLE_RATE = 22050
@@ -262,6 +262,135 @@ private fun synthMonkeyChatter(sampleRate: Int): ShortArray {
         gapMs = 45,
         sampleRate = sampleRate,
     )
+}
+
+/** A sine (plus one harmonic) gliding between two pitches under a smooth attack and release. */
+private fun tone(
+    sampleRate: Int,
+    durationMs: Int,
+    startHz: Double,
+    endHz: Double = startHz,
+    gain: Double = 0.4,
+    harmonic: Double = 0.2,
+    decay: Double = 0.0,
+    vibratoHz: Double = 0.0,
+    vibratoDepth: Double = 0.0,
+    attackFrac: Double = 0.06,
+    releaseFrac: Double = 0.25,
+): ShortArray {
+    val count = (sampleRate * durationMs) / 1000
+    val out = ShortArray(count)
+    var phase = 0.0
+    for (i in 0 until count) {
+        val p = i.toDouble() / count
+        val t = i.toDouble() / sampleRate
+        val vibrato = 1.0 + vibratoDepth * sin(2.0 * PI * vibratoHz * t)
+        phase += 2.0 * PI * (startHz + (endHz - startHz) * p) * vibrato / sampleRate
+        val wave = (sin(phase) + harmonic * sin(phase * 2.0)) / (1.0 + harmonic)
+        out[i] = (wave * smoothEnvelope(p, attackFrac, releaseFrac) * exp(-p * decay) * gain).toPcmShort()
+    }
+    return out
+}
+
+/** Soft low-passed noise swell for breezes, whooshes and splashes. */
+private fun noise(sampleRate: Int, durationMs: Int, smoothing: Double, gain: Double, seed: Int): ShortArray {
+    val rng = Random(seed)
+    val count = (sampleRate * durationMs) / 1000
+    var last = 0.0
+    return ShortArray(count) { i ->
+        last = last * smoothing + rng.nextDouble(-1.0, 1.0) * (1.0 - smoothing)
+        (last * sin(PI * i / count) * gain).toPcmShort()
+    }
+}
+
+private fun mix(a: ShortArray, b: ShortArray): ShortArray = ShortArray(maxOf(a.size, b.size)) { i ->
+    ((a.getOrElse(i) { 0 } + b.getOrElse(i) { 0 }).toDouble() / Short.MAX_VALUE).toPcmShort()
+}
+
+/** Object sounds for the alphabet soundboard; they share the single animal track slot. */
+private fun synthesizeObjectPcm(id: String, rate: Int): ShortArray = when (id) {
+    "heartbeat" -> concatWithGap(
+        listOf(
+            tone(rate, 130, 110.0, 70.0, gain = 0.8, decay = 2.0),
+            tone(rate, 170, 95.0, 60.0, gain = 0.65, decay = 2.5),
+        ),
+        gapMs = 90,
+        sampleRate = rate,
+    )
+    "igloo" -> mix(
+        noise(rate, 700, smoothing = 0.92, gain = 0.9, seed = 301),
+        concatWithGap(
+            listOf(2093.0, 2637.0, 3136.0).map { tone(rate, 190, it, gain = 0.14, decay = 3.0) },
+            gapMs = 40,
+            sampleRate = rate,
+        ),
+    )
+    "jar" -> concatWithGap(
+        listOf(
+            tone(rate, 190, 1760.0, gain = 0.4, harmonic = 0.5, decay = 4.0),
+            tone(rate, 80, 420.0, 880.0, gain = 0.45),
+        ),
+        gapMs = 60,
+        sampleRate = rate,
+    )
+    "keys" -> concatWithGap(
+        listOf(2637.0, 3520.0, 2960.0, 3951.0, 3136.0).map {
+            tone(rate, 75, it, gain = 0.3, harmonic = 0.6, decay = 4.0)
+        },
+        gapMs = 28,
+        sampleRate = rate,
+    )
+    "nest" -> concatWithGap(
+        listOf(
+            tone(rate, 90, 2400.0, 3300.0, gain = 0.32),
+            tone(rate, 90, 2500.0, 3400.0, gain = 0.32),
+            tone(rate, 120, 3200.0, 2600.0, gain = 0.32),
+        ),
+        gapMs = 70,
+        sampleRate = rate,
+    )
+    "owl" -> concatWithGap(
+        listOf(
+            tone(rate, 260, 392.0, 370.0, gain = 0.45, attackFrac = 0.25, releaseFrac = 0.4),
+            tone(rate, 420, 370.0, 330.0, gain = 0.45, attackFrac = 0.2, releaseFrac = 0.4),
+        ),
+        gapMs = 130,
+        sampleRate = rate,
+    )
+    "pig" -> concatWithGap(
+        listOf(170.0, 190.0).map {
+            tone(rate, 170, it, it * 0.7, gain = 0.5, harmonic = 0.9, vibratoHz = 34.0, vibratoDepth = 0.18)
+        },
+        gapMs = 90,
+        sampleRate = rate,
+    )
+    "queen" -> concatWithGap(
+        listOf(
+            tone(rate, 140, 523.25, gain = 0.4, harmonic = 0.6),
+            tone(rate, 140, 659.25, gain = 0.4, harmonic = 0.6),
+            tone(rate, 340, 783.99, gain = 0.4, harmonic = 0.6),
+        ),
+        gapMs = 40,
+        sampleRate = rate,
+    )
+    "rocket" -> mix(
+        noise(rate, 850, smoothing = 0.82, gain = 0.8, seed = 302),
+        tone(rate, 850, 180.0, 900.0, gain = 0.2, attackFrac = 0.3),
+    )
+    "violin" -> tone(
+        rate, 800, 440.0, 587.33,
+        gain = 0.34, harmonic = 0.7, vibratoHz = 5.5, vibratoDepth = 0.012,
+        attackFrac = 0.25, releaseFrac = 0.3,
+    )
+    "whale" -> concatWithGap(
+        listOf(
+            tone(rate, 620, 240.0, 520.0, gain = 0.36, vibratoHz = 4.0, vibratoDepth = 0.03, attackFrac = 0.2),
+            noise(rate, 220, smoothing = 0.7, gain = 0.5, seed = 303),
+        ),
+        gapMs = 60,
+        sampleRate = rate,
+    )
+    else -> ShortArray(0)
 }
 
 /**

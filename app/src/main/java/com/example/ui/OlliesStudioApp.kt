@@ -26,6 +26,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.BuildConfig
 import com.example.R
 import com.example.audio.DrumInstrument
+import com.example.audio.ItemSound
 import com.example.audio.SoundEffect
 import com.example.audio.StudioAudioEngine
 import com.example.audio.VoiceMode
@@ -90,6 +91,10 @@ fun OlliesStudioApp(
 
             override fun playDrum(instrument: DrumInstrument) {
                 audioEngine.playDrum(instrument)
+            }
+
+            override fun speakItemWithSound(text: String, sound: ItemSound) {
+                audioEngine.speakItemWithSound(text, sound)
             }
         }
     }

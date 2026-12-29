@@ -12,6 +12,10 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.example.R
+import com.example.gamelets.abcsoundboard.AbcSoundboardBadgeIllustration
+import com.example.gamelets.abcsoundboard.AbcSoundboardGameletScreen
+import com.example.gamelets.abcsoup.AbcSoupBadgeIllustration
+import com.example.gamelets.abcsoup.AbcSoupGameletScreen
 import com.example.gamelets.blocks.BlockTowerBadgeIllustration
 import com.example.gamelets.blocks.BlockTowerGameletScreen
 import com.example.gamelets.bubbles.BubblePopBadgeIllustration
@@ -30,6 +34,8 @@ import com.example.gamelets.fireflies.FireflyLanternGameletScreen
 import com.example.gamelets.garden.GardenBadgeIllustration
 import com.example.gamelets.garden.GardenGameletScreen
 import com.example.gamelets.learn.AnimalIllustration
+import com.example.gamelets.lettertrace.LetterTraceBadgeIllustration
+import com.example.gamelets.lettertrace.LetterTraceGameletScreen
 import com.example.gamelets.learn.AnimalsGameletScreen
 import com.example.gamelets.learn.ColorsGameletScreen
 import com.example.gamelets.learn.PaintSplashIllustration
@@ -96,12 +102,18 @@ import com.example.ui.theme.ToyLilypadSoft
 import com.example.ui.theme.ToyLime
 import com.example.ui.theme.ToyLimeDeep
 import com.example.ui.theme.ToyLimeSoft
+import com.example.ui.theme.ToyMagenta
+import com.example.ui.theme.ToyMagentaDeep
+import com.example.ui.theme.ToyMagentaSoft
 import com.example.ui.theme.ToyMarigold
 import com.example.ui.theme.ToyMarigoldDeep
 import com.example.ui.theme.ToyMarigoldSoft
 import com.example.ui.theme.ToyMeadow
 import com.example.ui.theme.ToyMeadowDeep
 import com.example.ui.theme.ToyMeadowSoft
+import com.example.ui.theme.ToyOlive
+import com.example.ui.theme.ToyOliveDeep
+import com.example.ui.theme.ToyOliveSoft
 import com.example.ui.theme.ToyOrange
 import com.example.ui.theme.ToyOrangeDeep
 import com.example.ui.theme.ToyOrangeSoft
@@ -117,6 +129,9 @@ import com.example.ui.theme.ToyRaspberrySoft
 import com.example.ui.theme.ToySky
 import com.example.ui.theme.ToySkyDeep
 import com.example.ui.theme.ToySkySoft
+import com.example.ui.theme.ToySlate
+import com.example.ui.theme.ToySlateDeep
+import com.example.ui.theme.ToySlateSoft
 import com.example.ui.theme.ToySun
 import com.example.ui.theme.ToySunDeep
 import com.example.ui.theme.ToySunSoft
@@ -423,6 +438,39 @@ object GameletRegistry {
             softBgColor = ToyCedarSoft,
             badgeContent = { mod -> MarbleRunBadgeIllustration(mod) },
             content = { audio -> WoodenMarbleRunGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "abcsoundboard",
+            category = GameletCategory.LEARN,
+            titleRes = R.string.gamelet_abcsoundboard_title,
+            subtitleRes = R.string.gamelet_abcsoundboard_subtitle,
+            primaryColor = ToyOlive,
+            shadowColor = ToyOliveDeep,
+            softBgColor = ToyOliveSoft,
+            badgeContent = { mod -> AbcSoundboardBadgeIllustration(mod) },
+            content = { audio -> AbcSoundboardGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "lettertrace",
+            category = GameletCategory.ART,
+            titleRes = R.string.gamelet_lettertrace_title,
+            subtitleRes = R.string.gamelet_lettertrace_subtitle,
+            primaryColor = ToyMagenta,
+            shadowColor = ToyMagentaDeep,
+            softBgColor = ToyMagentaSoft,
+            badgeContent = { mod -> LetterTraceBadgeIllustration(mod) },
+            content = { audio -> LetterTraceGameletScreen(audio = audio) },
+        ),
+        GameletDefinition(
+            id = "abcsoup",
+            category = GameletCategory.PLAY_SURPRISE,
+            titleRes = R.string.gamelet_abcsoup_title,
+            subtitleRes = R.string.gamelet_abcsoup_subtitle,
+            primaryColor = ToySlate,
+            shadowColor = ToySlateDeep,
+            softBgColor = ToySlateSoft,
+            badgeContent = { mod -> AbcSoupBadgeIllustration(mod) },
+            content = { audio -> AbcSoupGameletScreen(audio = audio) },
         ),
     )
 
